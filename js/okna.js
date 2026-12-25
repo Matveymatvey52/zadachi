@@ -1,7 +1,7 @@
 // Всплывающие меню и окна.
-import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js?v=4a335d11';
-import * as sklad from './sklad.js?v=4a335d11';
-import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit, ubrat } from './sostoyanie.js?v=4a335d11';
+import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js?v=17cc2155';
+import * as sklad from './sklad.js?v=17cc2155';
+import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit, ubrat } from './sostoyanie.js?v=17cc2155';
 
 export const znakZadachi = (z) => h('span', { class: `stat c-${cvet(z)}` }, znachok(z.status));
 
@@ -73,7 +73,7 @@ export async function vstavitKod(kto, zagolovok) {
   // Код другого человека записывают своим: нет своего — сначала просим его.
   if (kto !== 'matvey' && !sklad.zhivoy() && !(await vstavitKod('matvey', 'Сначала твой код'))) return;
   if (!sklad.estSsylka(kto)) { skazat('Для этого человека ещё нет ссылки'); return; }
-  const gh = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: `Doska ${kto}`, description: 'matveymatvey52.github.io/zadachi', target_name: 'Matveymatvey52', expires_in: '366', contents: 'write' })}`;
+  const gh = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: `Doska ${kto} ${new Date().toLocaleString('sv').slice(5, 16)}`, description: 'matveymatvey52.github.io/zadachi', target_name: 'Matveymatvey52', expires_in: '366', contents: 'write' })}`;
   const ok = await okno('', (z) => {
     const pole = h('input', { type: 'password', required: true, autocomplete: 'off', placeholder: 'github_pat_…', 'aria-label': 'Код' }), beda = h('p', { class: 'oshibka', role: 'alert' }), knopka = h('button', { class: 'knopka glav' }, 'Сохранить');
     return h('form', { class: 'forma', onsubmit: async (e) => {

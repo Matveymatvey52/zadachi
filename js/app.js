@@ -1,11 +1,11 @@
 // Каркас: вход, шапка, маршруты.
-import { h, znachok, davno, mnozh } from './pomoshch.js?v=4a335d11';
-import * as sklad from './sklad.js?v=4a335d11';
-import * as pravki from './pravki.js?v=4a335d11';
-import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=4a335d11';
-import { glavnaya, odinProekt } from './vidy.js?v=4a335d11';
-import { zadacha, podrosti } from './zadacha.js?v=4a335d11';
-import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=4a335d11';
+import { h, znachok, davno, mnozh } from './pomoshch.js?v=17cc2155';
+import * as sklad from './sklad.js?v=17cc2155';
+import * as pravki from './pravki.js?v=17cc2155';
+import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=17cc2155';
+import { glavnaya, odinProekt } from './vidy.js?v=17cc2155';
+import { zadacha, podrosti } from './zadacha.js?v=17cc2155';
+import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=17cc2155';
 
 const koren = document.getElementById('koren');
 const LYUDI = { matvey: 'Матвей', lesha: 'Лёша' };

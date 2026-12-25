@@ -1,7 +1,7 @@
 // Главная и страница проекта.
-import { h, srokSlovom, cherez } from './pomoshch.js?v=4a335d11';
-import { S, imya, kogo, proekt, statusImya, CVETA, vse, cvet, otkryta, gorit, zhdyot, novaya, razvernut, risuy } from './sostoyanie.js?v=4a335d11';
-import { znakZadachi, menyuStatusa } from './okna.js?v=4a335d11';
+import { h, srokSlovom, cherez } from './pomoshch.js?v=17cc2155';
+import { S, imya, kogo, proekt, statusImya, CVETA, vse, cvet, otkryta, gorit, zhdyot, novaya, razvernut, risuy } from './sostoyanie.js?v=17cc2155';
+import { znakZadachi, menyuStatusa } from './okna.js?v=17cc2155';
 
 const sBolshoy = (t) => t[0].toUpperCase() + t.slice(1);
 export const srok = (z) => z.srok && otkryta(z) && h('span', { class: `srok ${cherez(z.srok) < 0 ? 'pozdno' : ''}` }, srokSlovom(z.srok));
