@@ -2,10 +2,10 @@
 import { h, znachok, davno, mnozh } from './pomoshch.js';
 import * as sklad from './sklad.js';
 import * as pravki from './pravki.js';
-import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat } from './sostoyanie.js';
+import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js';
 import { glavnaya, odinProekt } from './vidy.js';
 import { zadacha, podrosti } from './zadacha.js';
-import { menyu, novayaZadacha, poisk } from './okna.js';
+import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js';
 
 const koren = document.getElementById('koren');
 const LYUDI = { matvey: 'Матвей', lesha: 'Лёша' };
@@ -20,13 +20,15 @@ postavitTemu(sklad.pamyat.get('zadachi.tema') || 'temnaya');
 const smenitTemu = () => { const t = tema() === 'svetlaya' ? 'temnaya' : 'svetlaya'; postavitTemu(t); sklad.pamyat.set('zadachi.tema', t); };
 
 // ——— Шапка ———
-const idyot = () => S.svyaz.vid === 'idyot' || S.svyaz.vid === 'zhdu';
+const idyot = () => S.svyaz.vid === 'idyot' || S.svyaz.vid === 'zhdu' || S.zapis.idyot;
 const znak = h('a', { class: 'imya', href: '#/' }), beda = h('div', { class: 'beda', role: 'status' });
 function svyaz() {
   znak.replaceChildren(znachok('znak', idyot() && !sklad.probnyy ? 'krutitsya' : ''), h('span', {}, 'Задачи'), sklad.probnyy ? h('small', {}, 'просмотр') : '');
   znak.title = S.svyaz.vid === 'ok' ? `Обновлено ${davno(S.svyaz.kogda)}` : '';
   const ploho = S.spr && !idyot() && S.svyaz.vid !== 'ok' && !sklad.probnyy;
-  beda.replaceChildren(...(ploho ? [h('p', {}, `${S.svyaz.tekst}. Показываю сохранённое. `, h('button', { onclick: () => obnovit(true) }, 'Ещё раз'))] : []));
+  const beda2 = [S.preduprezhdenie, S.bitye.length && `Не читаются файлы: ${S.bitye.join(', ')}`].filter(Boolean).map((t) => h('p', {}, t));
+  beda.replaceChildren(...(ploho ? [h('p', {}, `${S.svyaz.tekst}. Показываю сохранённое. `, h('button', { onclick: () => obnovit(true) }, 'Ещё раз'))] : []), ...beda2);
+  risuyPlashku();
 }
 const kto = h('div', { class: 'chi', role: 'group', 'aria-label': 'Чьи задачи' });
 const shapka = h('header', { class: 'shapka' }, znak, kto,
@@ -35,7 +37,7 @@ const shapka = h('header', { class: 'shapka' }, znak, kto,
     h('button', { 'aria-label': 'Новая задача', title: 'Новая задача  N', onclick: () => novayaZadacha() }, znachok('plyus')),
     h('button', { class: 'ya', 'aria-label': 'Настройки', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menyu(e.currentTarget, [
       ...Object.entries(LYUDI).map(([k, t]) => ({ tekst: t, vybrano: S.ya === k, delo: () => { S.ya = k; zapomnit('ya'); risuy(); } })),
-      { tekst: tema() === 'svetlaya' ? 'Тёмная тема' : 'Светлая тема', delo: smenitTemu }, !sklad.probnyy && { tekst: 'Обновить', delo: () => obnovit(true) }, pravki.zhdut() && { tekst: `Отправить снова: ${pravki.zhdut()}`, delo: () => otpravit(true) }], 'Настройки') })));
+      { tekst: tema() === 'svetlaya' ? 'Тёмная тема' : 'Светлая тема', delo: smenitTemu }, !sklad.probnyy && { tekst: 'Обновить', delo: () => obnovit(true) }, S.ya === 'matvey' && sklad.chya() === 'matvey' && !sklad.probnyy && { tekst: sklad.zhivoy() ? 'Код для Лёши' : 'Сохранять сразу', delo: () => vstavitKod(sklad.zhivoy() ? 'lesha' : 'matvey') }, pravki.zhdut() && { tekst: `Отправить снова: ${pravki.zhdut()}`, delo: () => otpravit(true) }], 'Настройки') })));
 
 // ——— Правки, которые ещё не в хранилище ———
 const plashka = h('div', { class: 'plashka' });
@@ -50,11 +52,13 @@ async function skopirovat(t) {
   try { await navigator.clipboard.writeText(t); skazat('Скопировано. Отправь Claude в диалог'); return true; } catch { skazat('Браузер не дал скопировать'); return false; }
 }
 function risuyPlashku() {
-  const n = pravki.neOtpravleno();
-  plashka.replaceChildren(...(n ? [h('span', {}, `${n} ${mnozh(n, 'правка', 'правки', 'правок')}`), h('button', { class: 'knopka glav', onclick: () => otpravit(false) }, 'Отправить')] : []));
+  const n = pravki.neOtpravleno(), pravok = `${n} ${mnozh(n, 'правка', 'правки', 'правок')}`;
+  if (sklad.zhivoy()) { plashka.replaceChildren(...(n && S.zapis.sboy && !S.zapis.idyot ? [h('span', { title: S.zapis.sboy }, `Не сохранено: ${pravok}`), h('button', { class: 'knopka glav', onclick: slit }, 'Ещё раз')] : [])); return; }
+  plashka.replaceChildren(...(n ? [h('span', {}, pravok), h('button', { class: 'knopka glav', onclick: () => otpravit(false) }, 'Отправить')] : []));
 }
 
 // ——— Рисование ———
+let zhdyotKod = null; // открыли адрес #/kod/имя: покажем окно, как только доска загрузится
 const mesto = h('main', { id: 'mesto', tabindex: '-1' }), soobshcheniya = h('div', { class: 'soobshcheniya', role: 'status' });
 const VID = { glavnaya, proekt: () => odinProekt(S.ekran.id), zadacha: () => zadacha(S.ekran.id) };
 function narisovat(chto) {
@@ -65,7 +69,6 @@ function narisovat(chto) {
     koren.replaceChildren(h('main', { class: 'vhod' }, h('h1', {}, znachok('znak', idyot() ? 'krutitsya' : ''), 'Задачи'), !idyot() && h('p', {}, S.svyaz.tekst), !idyot() && h('button', { class: 'knopka glav', onclick: () => obnovit(true) }, 'Ещё раз')));
     return;
   }
-  risuyPlashku();
   kto.replaceChildren(...[[null, 'Все'], ...Object.entries(LYUDI)].map(([k, t]) => h('button', { 'aria-pressed': String(S.kto === k), onclick: () => { S.kto = k; zapomnit('kto'); risuy(); } }, t)));
   shapka.querySelector('.ya').textContent = imya(S.ya)[0];
   // Экран перерисовывается целиком: возвращаем курсор и прокрутку на место.
@@ -76,6 +79,7 @@ function narisovat(chto) {
   podrosti(mesto);
   if (scrollY !== y) scrollTo(0, y);
   if (fokus) { const e = document.querySelector(`[data-fokus="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (vydelenie[0] != null) e.setSelectionRange(...vydelenie); } }
+  if (zhdyotKod && S.svyaz.vid === 'ok' && !sklad.probnyy) { const k = zhdyotKod; zhdyotKod = null; vstavitKod(k); }
 }
 naRisovanie(narisovat);
 naSoobshchenie((t, k) => {
@@ -84,13 +88,15 @@ naSoobshchenie((t, k) => {
   setTimeout(() => el.remove(), k ? 7000 : 5000);
 });
 
-const pamyatYa = Boolean(S.ya), prokrutka = new Map();
+const prokrutka = new Map();
 let adres = null, nazad = '#/';
 function marshrut() {
   if (adres != null) { prokrutka.set(adres, scrollY); if (!adres.startsWith('#/z/')) nazad = adres; }
-  if (sklad.izAdresa()) { if (!pamyatYa) { S.ya = sklad.chya(); zapomnit('ya'); } S.spr = null; const k = sklad.izKesha(); if (k) prinyat(k); obnovit(true); }
+  const ssylka = sklad.izAdresa();
+  if (ssylka) { if (ssylka === 'novaya' || !S.ya) { S.ya = sklad.chya(); zapomnit('ya'); } S.spr = null; const k = sklad.izKesha(); if (k) prinyat(k); obnovit(true); }
   adres = location.hash || '#/';
   const [, vid, id] = adres.split('/');
+  if (vid === 'kod' && LYUDI[id]) { history.replaceState(null, '', '#/'); adres = '#/'; zhdyotKod = id; }
   S.ekran = id && vid === 'p' ? { vid: 'proekt', id: decodeURIComponent(id) } : id && vid === 'z' ? { vid: 'zadacha', id: decodeURIComponent(id) } : { vid: 'glavnaya', id: null };
   risuy();
   const z = S.ekran.vid === 'zadacha' && S.zadachi.get(S.ekran.id);
@@ -113,9 +119,9 @@ addEventListener('online', proverit);
 setInterval(proverit, sklad.PROVERKA * 1000);
 
 // ——— Старт ———
-if (!S.ya) S.ya = 'matvey';
 if (S.kto && !LYUDI[S.kto]) S.kto = null;
 const kesh = !location.hash.startsWith('#k=') && sklad.est() && sklad.izKesha();
 if (kesh) prinyat(kesh);
 marshrut();
+if (!S.ya) S.ya = 'matvey';
 if (sklad.est()) obnovit(true);

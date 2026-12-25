@@ -1,6 +1,7 @@
 // Состояние доски и действия над задачами.
 import * as sklad from './sklad.js';
 import * as pravki from './pravki.js';
+import { nalozhit, raznica } from './raznica.js';
 import { segodnya, cherez, norm, den, korotko } from './pomoshch.js';
 
 const { pamyat } = sklad;
@@ -13,6 +14,8 @@ export const S = {
   vkladka: 'gorit',
   ekran: { vid: 'glavnaya', id: null },
   svyaz: { vid: 'zhdu', tekst: '', kogda: 0 },
+  zapis: { idyot: false, sboy: '' }, // запись в хранилище
+  bitye: [], preduprezhdenie: '',
   videl: izPamyati('videl', null),
   chernoviki: new Map(),
   otkryto: new Set(), // что развёрнуто на экране
@@ -58,7 +61,8 @@ let snimok = null;
 export function prinyat(d) {
   snimok = d;
   S.zadachi = pravki.poverh(d.zadachi, d.primeneno);
-  S.spr = d.spravochnik;
+  S.spr = d.spravochnik; S.bitye = d.bitye || [];
+  if (d.preduprezhdenie) S.preduprezhdenie = d.preduprezhdenie; else if (sklad.zhivoy()) S.preduprezhdenie = '';
   if (!S.videl) { S.videl = { '*': d.zadachi.reduce((m, z) => (z.obnovleno > m ? z.obnovleno : m), new Date().toISOString()) }; zapomnit('videl'); }
 }
 export function uvidel(id) {
@@ -75,7 +79,9 @@ export async function obnovit(vsyo = false) {
   zanyato = true;
   S.svyaz = { ...S.svyaz, vid: 'idyot' }; risuy('svyaz');
   try {
-    const d = await sklad.zagruzit(vsyo || !S.spr);
+    let d, n;
+    // Пока читали, успели что-то записать: прочитанное уже старое, берём ещё раз.
+    do { n = sklad.zapisey(); d = await sklad.zagruzit(vsyo || Boolean(d) || !S.spr); } while (d && n !== sklad.zapisey());
     S.svyaz = { vid: 'ok', tekst: '', kogda: Date.now() };
     if (d) { prinyat(d); risuy(); } else risuy('svyaz');
   } catch (e) {
@@ -83,6 +89,7 @@ export async function obnovit(vsyo = false) {
     if (!e.kod) console.error(e);
     risuy(e.kod === 'ssylka' || !S.spr ? undefined : 'svyaz');
   } finally { zanyato = false; }
+  slit();
 }
 
 let soobshchit = () => {};
@@ -91,21 +98,39 @@ export const skazat = (t, knopka) => soobshchit(t, knopka);
 
 export const zapis = (vid, tekst, podrobno) => { const k = korotko(tekst), p = podrobno || k.podrobno; return { data: segodnya(), kto: S.ya, vid, tekst: k.tekst, ...(p ? { podrobno: p } : {}) }; };
 
+const poverh = () => { S.zadachi = pravki.poverh(snimok.zadachi, snimok.primeneno); };
 function sohranit(o) {
   try { pravki.dobavit(o); } catch (e) { skazat(e.message); return null; }
-  if (sklad.probnyy) return o;
-  S.zadachi = pravki.poverh(snimok.zadachi, snimok.primeneno);
+  if (!sklad.probnyy) { poverh(); slit(); }
   return o;
+}
+// Записать накопленное прямо в хранилище. Без кода GitHub ничего не делает: правки ждут кнопки «Отправить».
+export async function slit() {
+  if (sklad.probnyy || !snimok || !sklad.zhivoy() || S.zapis.idyot || !pravki.neOtpravleno()) return;
+  S.zapis.idyot = true; risuy('svyaz');
+  const rabota = () => pravki.zapisatVse(sklad.zapisat, (o, z, e) => {
+    if (e) skazat(`${e.message}: ${o.imya}`);
+    else snimok.zadachi = [...snimok.zadachi.filter((x) => x.id !== o.id), ...(z ? [z] : [])];
+    poverh(); risuy();
+  });
+  try { await (navigator.locks ? navigator.locks.request('zadachi-zapis', rabota) : rabota()); S.zapis.sboy = ''; } catch (e) { S.zapis.sboy = e.kod ? e.message : 'Не получилось сохранить'; if (!e.kod) console.error(e); }
+  S.zapis.idyot = false; risuy('svyaz');
+  if (!S.zapis.sboy) slit(); // правка могла добавиться в последний миг
 }
 const podpis = () => ({ kto: S.ya, kogda: new Date().toISOString() });
 export function izmenit(id, pravka, chto, { otmena = false } = {}) {
   const bylo = S.zadachi.get(id), stalo = structuredClone(bylo);
   pravka(stalo);
-  const o = { id, imya: stalo.nazvanie, chto, ...podpis(), ...pravki.raznica(bylo, stalo) };
+  const o = { id, imya: stalo.nazvanie, chto, ...podpis(), ...raznica(bylo, stalo) };
   if (!sohranit(o)) { risuy(); return false; }
-  if (sklad.probnyy) S.zadachi.set(id, pravki.nalozhit(bylo, o));
+  if (sklad.probnyy) S.zadachi.set(id, nalozhit(bylo, o));
   risuy();
-  if (otmena) skazat(chto, { tekst: 'Отменить', delo: () => { pravki.otmenit(o.n); if (sklad.probnyy) S.zadachi.set(id, bylo); else S.zadachi = pravki.poverh(snimok.zadachi, snimok.primeneno); risuy(); } });
+  if (otmena) skazat(chto, { tekst: 'Отменить', delo: () => {
+    if (sklad.probnyy) S.zadachi.set(id, bylo);
+    else if (pravki.otmenit(o.n)) poverh();
+    else if (S.zadachi.has(id)) sohranit({ id, imya: bylo.nazvanie, chto: `отмена: ${chto}`, ...podpis(), ...raznica(stalo, bylo) });
+    risuy();
+  } });
   return true;
 }
 export function sozdat(z) {
@@ -119,7 +144,12 @@ export function ubrat(id) {
   if (!o) return;
   if (sklad.probnyy) S.zadachi.delete(id);
   risuy();
-  skazat('Задача удалена', { tekst: 'Отменить', delo: () => { pravki.otmenit(o.n); if (sklad.probnyy) S.zadachi.set(id, z); else S.zadachi = pravki.poverh(snimok.zadachi, snimok.primeneno); risuy(); } });
+  skazat('Задача удалена', { tekst: 'Отменить', delo: () => {
+    if (sklad.probnyy) S.zadachi.set(id, z);
+    else if (pravki.otmenit(o.n)) poverh();
+    else sohranit({ id, imya: z.nazvanie, chto: 'вернуть', ...podpis(), novaya: z });
+    risuy();
+  } });
 }
 
 // ——— Частые правки ———

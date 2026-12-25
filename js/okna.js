@@ -1,6 +1,7 @@
 // Всплывающие меню и окна.
 import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js';
-import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis } from './sostoyanie.js';
+import * as sklad from './sklad.js';
+import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit } from './sostoyanie.js';
 
 export const znakZadachi = (z) => h('span', { class: `stat c-${cvet(z)}` }, znachok(z.status));
 
@@ -58,6 +59,30 @@ export const sprositZhdem = (bylo) => okno('', (z) => {
     h('h2', {}, 'Кого ждём'), kto, chego,
     h('div', { class: 'ryad' }, h('button', { class: 'knopka glav' }, 'Сохранить'), h('button', { class: 'knopka', type: 'button', onclick: () => z(null) }, 'Отмена')));
 });
+
+// Код GitHub вставляют один раз на человека. Дальше он работает по личной ссылке сам.
+export async function vstavitKod(kto) {
+  if (document.querySelector('dialog[open]')) return;
+  if (sklad.chya() !== 'matvey') { skazat('Код вставляет Матвей'); return; }
+  if (kto !== 'matvey' && !sklad.zhivoy()) { skazat('Сначала вставь свой код'); return; }
+  if (!sklad.estSsylka(kto)) { skazat('Для этого человека ещё нет ссылки'); return; }
+  const gh = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: `Doska ${kto}`, description: 'matveymatvey52.github.io/zadachi', expires_in: '366', contents: 'write' })}`;
+  const ok = await okno('', (z) => {
+    const pole = h('input', { type: 'password', required: true, autocomplete: 'off', placeholder: 'github_pat_…', 'aria-label': 'Код' }), beda = h('p', { class: 'oshibka', role: 'alert' }), knopka = h('button', { class: 'knopka glav' }, 'Сохранить');
+    return h('form', { class: 'forma', onsubmit: async (e) => {
+      e.preventDefault(); knopka.disabled = true; beda.textContent = '';
+      try { await sklad.podklyuchit(kto, pole.value.trim()); z(true); } catch (x) { beda.textContent = x.kod ? x.message : 'Не получилось сохранить'; if (!x.kod) console.error(x); knopka.disabled = false; }
+    } },
+    h('h2', {}, kto === 'matvey' ? 'Твой код' : 'Код для Лёши'),
+    h('ol', { class: 'shagi-koda' },
+      h('li', {}, h('a', { href: gh, target: '_blank', rel: 'noopener noreferrer' }, 'Открой GitHub')),
+      h('li', {}, 'Only select repositories → ', sklad.hranilishcha(kto).flatMap((r, i) => [i ? ' и ' : '', h('b', {}, r)])),
+      h('li', {}, 'Generate token, скопируй код')),
+    pole, beda, h('div', { class: 'ryad' }, knopka, h('button', { class: 'knopka', type: 'button', onclick: () => z(null) }, 'Отмена')));
+  });
+  if (!ok) return;
+  if (kto === 'matvey') { skazat('Готово: правки сохраняются сразу'); obnovit(true); } else skazat('Готово. Напиши Claude, он обновит ссылку Лёши');
+}
 
 export async function novayaZadacha(nachalo = '') {
   if (document.querySelector('dialog[open]')) return;

@@ -1,46 +1,43 @@
-// Правки, сделанные на сайте: живут в этом браузере, пока их не внесут в хранилище.
+// Очередь правок: живут в этом браузере, пока не попадут в хранилище.
 import { pamyat, probnyy, upakovat } from './sklad.js';
+import { nalozhit } from './raznica.js';
 
 const GDE = 'zadachi.pravki', KUDA = 'https://github.com/Matveymatvey52/zadachi-dannye/issues/new';
-let spisok = [];
-try { spisok = JSON.parse(pamyat.get(GDE)) || []; } catch { /* битая память: начинаем заново */ }
+let spisok = [], pishetsya = null;
+// Доска может быть открыта в двух вкладках: перед каждым изменением берём очередь из памяти заново.
+const vzyat = () => { try { spisok = JSON.parse(pamyat.get(GDE)) || []; } catch { spisok = []; } };
+vzyat();
 const zapomnit = () => pamyat.set(GDE, JSON.stringify(spisok));
-const odno = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-// Что именно поменялось. Чужие правки в других местах задачи так не затираются.
-const OTDELNO = new Set(['id', 'put', 'podzadachi', 'podrobno', 'obnovleno', 'obnovil']);
-export function raznica(bylo, stalo) {
-  const o = {}, polya = {}, podrobno = {};
-  for (const k of Object.keys(stalo)) if (!OTDELNO.has(k) && !odno(bylo[k], stalo[k])) polya[k] = stalo[k];
-  for (const k of new Set([...Object.keys(bylo.podrobno), ...Object.keys(stalo.podrobno)])) if (bylo.podrobno[k] !== stalo.podrobno[k]) podrobno[k] = stalo.podrobno[k] ?? null;
-  const podz = stalo.podzadachi.filter((p) => !bylo.podzadachi.some((q) => odno(p, q))), ubrat = bylo.podzadachi.filter((p) => !stalo.podzadachi.some((q) => q.tekst === p.tekst)).map((p) => p.tekst);
-  const byli = bylo.put.map((p) => JSON.stringify(p));
-  const put = stalo.put.filter((p) => { const i = byli.indexOf(JSON.stringify(p)); if (i < 0) return true; byli.splice(i, 1); return false; });
-  for (const [k, v] of Object.entries({ polya, podrobno, podz, ubrat, put })) if (Array.isArray(v) ? v.length : Object.keys(v).length) o[k] = v;
-  return o;
-}
-// То же самое делает instrumenty/primenit.py в хранилище.
-export function nalozhit(z, o) {
-  const x = structuredClone(z);
-  Object.assign(x, o.polya);
-  for (const [k, v] of Object.entries(o.podrobno || {})) if (v == null) delete x.podrobno[k]; else x.podrobno[k] = v;
-  x.podzadachi = x.podzadachi.filter((p) => !o.ubrat?.includes(p.tekst));
-  for (const p of o.podz || []) { const s = x.podzadachi.find((q) => q.tekst === p.tekst); if (s) Object.assign(s, p); else x.podzadachi.push({ ...p }); }
-  x.put = [...x.put, ...(o.put || [])].sort((a, b) => a.data.localeCompare(b.data));
-  x.obnovleno = o.kogda; x.obnovil = o.kto;
-  return x;
-}
-
 export function dobavit(o) {
   o.n = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join('');
+  if (/github_pat_\w{20,}/.test(JSON.stringify(o))) throw new Error('Это код доступа. В задачи его писать нельзя');
   if (probnyy) return o;
-  spisok.push(o);
-  if (!zapomnit()) throw new Error('Браузер не даёт сохранять. Закрытая вкладка?');
+  vzyat(); spisok.push(o);
+  if (!zapomnit()) { spisok.pop(); throw new Error('Браузер не даёт сохранять. Закрытая вкладка?'); }
   return o;
 }
-export const otmenit = (n) => { spisok = spisok.filter((o) => o.n !== n); zapomnit(); };
+const ubrat = (n) => { vzyat(); spisok = spisok.filter((o) => o.n !== n); zapomnit(); };
+// true — правка ещё никуда не ушла и просто исчезла. false — ушла, нужна обратная правка.
+export function otmenit(n) {
+  vzyat();
+  const o = spisok.find((x) => x.n === n);
+  if (!o || o.ushla || pishetsya === n) return false;
+  ubrat(n);
+  return true;
+}
+// Записать очередь по порядку. Не вышло — правка остаётся в очереди.
+export async function zapisatVse(zapisat, gotovo) {
+  for (;;) {
+    vzyat();
+    const o = spisok.find((x) => !x.ushla);
+    if (!o) return;
+    pishetsya = o.n;
+    try { const z = await zapisat(o); ubrat(o.n); gotovo(o, z); } catch (e) { if (e.kod !== 'net') throw e; ubrat(o.n); gotovo(o, undefined, e); } finally { pishetsya = null; }
+  }
+}
 // Снимок с сайта плюс то, что ещё не внесли.
 export function poverh(zadachi, primeneno) {
+  vzyat();
   const bylo = spisok.length;
   spisok = spisok.filter((o) => !primeneno.includes(o.n));
   if (spisok.length !== bylo) zapomnit();
@@ -62,5 +59,5 @@ export async function pismo(vse = false) {
   const adres = (t) => `${KUDA}?${new URLSearchParams({ title: `Правки с доски: ${p.length}`, body: t })}`;
   // GitHub не принимает слишком длинные адреса: сначала жертвуем перечнем, потом предлагаем скопировать.
   const url = [adres(tekst), adres(`\`\`\`\n${kod}\n\`\`\``)].find((a) => a.length < 7500) || null;
-  return { url, tekst, ushli: () => { for (const o of p) o.ushla = true; zapomnit(); } };
+  return { url, tekst, ushli: () => { const n = new Set(p.map((o) => o.n)); vzyat(); for (const o of spisok) if (n.has(o.n)) o.ushla = true; zapomnit(); } };
 }

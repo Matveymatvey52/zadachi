@@ -1,22 +1,58 @@
-// Проверка сайта: вход по ссылке, правки, отправка, чужие обновления, нет сети. Снимки задач делаются тут же с временной ссылкой.
-// node proverka/proba.js <сайт> <данные> [адрес живого сайта: страница оттуда, задачи всё равно проверочные]
-const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { execFileSync } = require('child_process');
+// Проверка сайта: вход по ссылке, код GitHub, сохранение сразу и письмом, чужие правки, нет сети.
+// Снимки, ссылки и GitHub — проверочные, настоящие хранилища не трогаются.
+// node proverka/proba.js <сайт> <папка zadachi-dannye, рядом zadachi-obshchie> [адрес живого сайта: страница оттуда]
+const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'), crypto = require('crypto'); const { execFileSync } = require('child_process');
 const [sayt, dannye, zhivoy] = process.argv.slice(2);
 const TIP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/json', '.png': 'image/png' };
 const srv = http.createServer((q, o) => { const f = path.join(sayt, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { o.writeHead(e ? 404 : 200, { 'content-type': TIP[path.extname(f)] || 'text/plain' }); o.end(d); }); });
 const rab = fs.mkdtempSync(path.join(os.tmpdir(), 'proba-'));
 let nomer = 0;
-// Отдельная копия хранилища на каждую проверку, со своими ссылками.
+const OB = 'zadachi-obshchie', LI = 'zadachi-dannye';
+const KODY = Object.fromEntries(Object.entries({ matvey: [[OB, LI], true], lesha: [[OB], true], chitaet: [[OB, LI], false], chuzhoy: [[], true], staryy: null }).map(([k, v]) => [`github_pat_${k}${'x'.repeat(30)}`, v]));
+const KOD = (k) => `github_pat_${k}${'x'.repeat(30)}`;
+const hesh = (t) => crypto.createHash('sha1').update(t).digest('hex');
+// Отдельная копия хранилищ на каждую проверку, со своими ссылками и своим GitHub.
 function hranilishche() {
-  const k = path.join(rab, `h${++nomer}`), g = { k, versiya: 0, sboy: false, skachano: 0 };
-  fs.mkdirSync(k); for (const f of ['zadachi', 'instrumenty', 'spravochnik.json']) fs.cpSync(path.join(dannye, f), path.join(k, f), { recursive: true });
-  const node = (...a) => execFileSync('node', [path.join(k, 'instrumenty/opublikovat.mjs'), ...a], { encoding: 'utf8' });
+  const koren = path.join(rab, `h${++nomer}`), k = path.join(koren, LI), g = { k, koren, versiya: 0, sboy: false, skachano: 0, n: { [OB]: 0, [LI]: 0 }, kommity: [], neprinyato: new Set(), zapisey: 0 };
+  for (const r of [LI, OB]) fs.cpSync(path.join(dannye, '..', r), path.join(koren, r), { recursive: true, filter: (f) => !/\.git$|kody|__pycache__/.test(f) });
+  fs.rmSync(path.join(k, 'dostup.json'), { force: true }); fs.rmSync(path.join(k, 'primeneno.json'), { force: true });
+  const env = { ...process.env }; delete env.ZADACHI_OBSHCHIE;
+  const node = (...a) => execFileSync('node', [path.join(k, 'instrumenty/opublikovat.mjs'), ...a], { encoding: 'utf8', env });
   const ssylka = (kto) => { node('--novaya', kto, path.join(k, kto + '.txt')); return fs.readFileSync(path.join(k, kto + '.txt'), 'utf8').trim().split('/zadachi/')[1]; };
   g.matvey = ssylka('matvey'); g.lesha = ssylka('lesha'); g.novaya = ssylka;
   g.snimok = () => node('--kuda', k, `v${++g.versiya}`);
-  g.fayl = (id) => path.join(k, 'zadachi', id + '.json'); g.chitat = (id) => JSON.parse(fs.readFileSync(g.fayl(id))); g.polozhit = (z) => fs.writeFileSync(g.fayl(z.id), JSON.stringify(z, null, 2) + '\n');
-  g.vnesti = (t) => { try { return execFileSync('python3', [path.join(k, 'instrumenty/primenit.py')], { input: t, encoding: 'utf8' }); } catch (e) { return e.stdout + e.stderr; } };
-  g.vse = () => fs.readdirSync(path.join(k, 'zadachi')).map((f) => JSON.parse(fs.readFileSync(path.join(k, 'zadachi', f))));
+  g.gde = (id) => [OB, LI].filter((r) => fs.existsSync(path.join(koren, r, 'zadachi', id + '.json')));
+  g.fayl = (id) => path.join(koren, g.gde(id)[0] || OB, 'zadachi', id + '.json'); g.chitat = (id) => JSON.parse(fs.readFileSync(g.fayl(id))); g.polozhit = (z) => { fs.writeFileSync(g.fayl(z.id), JSON.stringify(z, null, 2) + '\n'); g.n[g.gde(z.id)[0]]++; };
+  g.vnesti = (t) => { try { return execFileSync('python3', [path.join(k, 'instrumenty/primenit.py')], { input: t, encoding: 'utf8', env }); } catch (e) { return e.stdout + e.stderr; } };
+  g.proverit = () => { try { return execFileSync('python3', [path.join(k, 'instrumenty/proverit.py')], { encoding: 'utf8', env }); } catch (e) { return e.stdout + e.stderr; } };
+  g.vse = () => [OB, LI].flatMap((r) => fs.readdirSync(path.join(koren, r, 'zadachi')).map((f) => JSON.parse(fs.readFileSync(path.join(koren, r, 'zadachi', f)))));
+  g.github = async (r) => {
+    const q = r.request(), u = new URL(q.url()), m = q.method();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, Authorization, If-None-Match, Content-Type', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'ETag, x-ratelimit-remaining' };
+    const dat = (status, d, z = {}) => r.fulfill({ status, headers: { ...cors, 'content-type': 'application/json', ...z }, body: d === undefined ? '' : JSON.stringify(d) });
+    if (g.sboy) return r.abort();
+    if (m === 'OPTIONS') return dat(204);
+    const kod = (q.headers().authorization || '').replace('Bearer ', ''), prava = KODY[kod]; if (!prava || g.neprinyato.has(kod)) return dat(401, { message: 'Bad credentials' });
+    const sha = (h) => `${h}-${g.n[h]}`;
+    if (u.pathname === '/graphql') {
+      const h = q.postDataJSON().variables.r; if (!prava[0].includes(h)) return dat(200, { data: { repository: null }, errors: [{ type: 'NOT_FOUND' }] });
+      const t = (f) => { const p = path.join(koren, h, f); return fs.existsSync(p) ? { text: fs.readFileSync(p, 'utf8') } : null; };
+      const otv = { data: { repository: { ref: { target: { oid: sha(h) } }, z: { entries: fs.readdirSync(path.join(koren, h, 'zadachi')).map((f) => ({ name: f, object: t(`zadachi/${f}`) })) }, s: t('spravochnik.json'), p: t('primeneno.json'), d: t('dostup.json') } } };
+      if (g.medlenno) await g.medlenno();
+      return dat(200, otv);
+    }
+    const [, , , h, chto, ...put] = u.pathname.split('/'); if (!prava[0].includes(h)) return dat(404, { message: 'Not Found' });
+    if (chto === 'git') { if (q.headers()['if-none-match'] === `"${sha(h)}"`) return dat(304); return dat(200, { object: { sha: sha(h) } }, { ETag: `"${sha(h)}"` }); }
+    const f = path.join(koren, h, decodeURIComponent(put.join('/'))), est = fs.existsSync(f), t = est && fs.readFileSync(f, 'utf8');
+    if (m === 'GET') return est ? dat(200, { sha: hesh(t), content: Buffer.from(t).toString('base64').replace(/(.{60})/g, '$1\n') }) : dat(404, { message: 'Not Found' });
+    if (!prava[1]) return dat(403, { message: 'Resource not accessible by personal access token' });
+    if (g.pered) { const p = g.pered; g.pered = null; p(); return dat(409, { message: 'is at another sha but expected' }); }
+    const telo = q.postDataJSON(); if (est && !telo.sha) return dat(422, { message: 'Invalid request. "sha" wasn\'t supplied.' }); if (est ? telo.sha !== hesh(t) : telo.sha) return dat(409, { message: 'does not match' });
+    const bylo = sha(h); g.n[h]++; g.kommity.push(telo.message); g.zapisey++;
+    if (m === 'DELETE') fs.rmSync(f); else { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(telo.content, 'base64')); }
+    if (g.poterya) { g.poterya = false; return r.abort(); }
+    return dat(200, { content: m === 'DELETE' ? null : { sha: 'x' }, commit: { sha: sha(h), parents: [{ sha: bylo }] } });
+  };
   g.snimok(); return g;
 }
 (async () => {
@@ -26,19 +62,72 @@ function hranilishche() {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); g.pisma = [];
     await c.route('**/dannye/*', (r) => { if (g.sboy) return r.abort(); const f = path.join(g.k, 'dannye', path.basename(new URL(r.request().url()).pathname)); if (f.endsWith('.bin')) g.skachano++; return fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f) }) : r.fulfill({ status: 404 }); });
     await c.route('https://github.com/**', (r) => { g.pisma.push(new URL(r.request().url())); return r.fulfill({ contentType: 'text/html', body: 'github' }); });
-    await c.route('https://api.github.com/**', (r) => { oshibki.push('обращение к api.github.com'); return r.abort(); });
+    await c.route('https://api.github.com/**', g.github);
     const p = await c.newPage(); p.setDefaultTimeout(zhivoy ? 15000 : 5000);
-    p.on('pageerror', (e) => oshibki.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/status of 404|ERR_FAILED/.test(m.text()) && oshibki.push(m.text()));
+    p.on('pageerror', (e) => oshibki.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/status of (401|403|404|409|422)|ERR_FAILED/.test(m.text()) && oshibki.push(m.text()));
     await p.goto(url + hvost); return p;
   };
-  const ID = fs.readdirSync(dannye + '/zadachi').map((f) => f.slice(0, -5)).find((i) => { const z = JSON.parse(fs.readFileSync(`${dannye}/zadachi/${i}.json`)); return z.status === 'ne-nachata' && z.podzadachi.some((p) => !p.gotovo); });
+  const obshchie = path.join(dannye, '..', OB, 'zadachi');
+  const ID = fs.readdirSync(obshchie).map((f) => f.slice(0, -5)).find((i) => { const z = JSON.parse(fs.readFileSync(`${obshchie}/${i}.json`)); return z.status === 'ne-nachata' && z.podzadachi.some((p) => !p.gotovo); });
   const otkryt = async (p, id = ID) => { await p.waitForSelector('.cifry'); await p.evaluate((i) => { location.hash = `#/z/${i}`; }, id); await p.waitForSelector('.zadacha h1'); };
   const zhdat = async (f, chto) => { for (let i = 0; i < 100; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('не дождались: ' + chto); };
   const punkt = async (p, knopka, t) => { await p.click(knopka); await p.click(`.menyu button:has-text("${t}")`); };
   const STATUS = '.fishka >> nth=0', SROCH = '.fishka >> nth=1', SROK = '.fishka >> nth=2';
-  const pokazatSnova = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  // Доска пропускает просьбу обновиться, если ещё читает прошлое, поэтому просим несколько раз.
+  const pokazatSnova = (p) => p.evaluate(() => { for (const ms of [0, 250, 700, 1500]) setTimeout(() => document.dispatchEvent(new Event('visibilitychange')), ms); });
   const pismo = async (p, g) => { const n = g.pisma.length; await p.click('.plashka button'); await zhdat(() => g.pisma.length > n, 'письмо на GitHub'); return g.pisma.at(-1); };
+  // Вставить код так, как это сделает Матвей: адрес из инструкции, окно, поле.
+  const vstavit = async (p, kto, kod) => { await p.evaluate((k) => { location.hash = `#/kod/${k}`; }, kto); await p.fill('dialog input', kod); await p.click('dialog button.glav'); };
+  const sKodom = async (g) => { const p = await stranica(g); await p.waitForSelector('.cifry'); await vstavit(p, 'matvey', KOD('matvey')); await p.waitForSelector('text=правки сохраняются сразу'); return p; };
   const proby = {
+    'код: чужой, только чтение, старый и мусор отклоняются понятно, верный подходит': async () => {
+      const g = hranilishche(), p = await stranica(g); await p.waitForSelector('.cifry'); await p.click('.ya'); await p.click('.menyu >> text=Сохранять сразу');
+      const gh = new URL(await p.getAttribute('dialog ol a', 'href')); assert.equal(gh.pathname, '/settings/personal-access-tokens/new'); assert.deepEqual([gh.searchParams.get('contents'), gh.searchParams.get('expires_in')], ['write', '366']); await p.waitForSelector(`dialog >> text=${OB} и ${LI}`);
+      for (const [k, t] of [['privet', 'Это не код'], [KOD('staryy'), 'GitHub не принял код'], [KOD('chuzhoy'), `Код не открывает ${OB}`], [KOD('lesha'), `Код не открывает ${LI}`], [KOD('chitaet'), 'Код только читает']]) { await p.fill('dialog input', k); await p.click('dialog button.glav'); await p.waitForSelector(`dialog .oshibka:has-text("${t}")`); }
+      assert.equal(g.zapisey, 0); await p.fill('dialog input', ` ${KOD('matvey')} `); await p.click('dialog button.glav'); await p.waitForSelector('text=правки сохраняются сразу');
+      const f = fs.readFileSync(path.join(g.koren, OB, 'kody/matvey.json'), 'utf8'); assert(!f.includes('github_pat') && JSON.parse(f).kod.length > 100);
+    },
+    'код вставлен один раз: другое устройство по той же ссылке сохраняет сразу': async () => {
+      const g = hranilishche(); await sKodom(g); g.snimok(); const q = await stranica(g); await otkryt(q); await punkt(q, STATUS, 'В работе'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'запись со второго устройства');
+      assert.equal(await q.locator('.plashka button').count(), 0); assert.equal(g.pisma.length, 0); assert.match(g.kommity.at(-1), /^Матвей: В работе · /); assert.match(g.proverit(), /с ошибками: 0/);
+      assert(!fs.readFileSync(path.join(g.k, 'dannye/matvey.bin')).includes(Buffer.from('github_pat')));
+    },
+    'Лёша: код вставляет Матвей, личное не открывается, правки идут сразу в обе стороны': async () => {
+      const g = hranilishche(), m = await sKodom(g); await vstavit(m, 'lesha', KOD('matvey')); await m.waitForSelector('dialog .oshibka:has-text("открывает твои личные задачи")'); assert(!fs.existsSync(path.join(g.koren, OB, 'kody/lesha.json')));
+      await m.fill('dialog input', KOD('lesha')); await m.click('dialog button.glav'); await m.waitForSelector('text=он обновит ссылку Лёши'); g.snimok();
+      const l = await stranica(g, g.lesha); await otkryt(l); assert.equal(await l.innerText('.ya'), 'Л'); await l.fill('.vvod textarea', 'Лёша написал'); await l.keyboard.press('Enter'); await zhdat(() => g.chitat(ID).put.at(-1).tekst === 'Лёша написал', 'запись Лёши'); assert.equal(g.chitat(ID).put.at(-1).kto, 'lesha');
+      const d = JSON.parse(await l.evaluate(() => localStorage.getItem('zadachi.snimok'))); assert(d.zadachi.every((z) => z.vidno === 'obshchee')); assert(!d.spravochnik.proekty['na-zakaz']); assert.equal(await l.evaluate(() => localStorage.getItem('zadachi.kod')), KOD('lesha'));
+      await otkryt(m); await pokazatSnova(m); await m.waitForSelector('.shag >> text=Лёша написал'); await l.click('.ya'); assert.equal(await l.locator('.menyu >> text=/Код|Сохранять/').count(), 0);
+    },
+    'сразу: столкновение, отмена записанного, шаги, удаление и возврат': async () => {
+      const g = hranilishche(), p = await sKodom(g); await otkryt(p); const bylo = g.chitat(ID);
+      g.pered = () => { const z = g.chitat(ID); z.etap = 'Этап от DOT'; z.put.push({ data: '2026-12-25', kto: 'dot', vid: 'zametka', tekst: 'Запись DOT' }); g.polozhit(z); };
+      await punkt(p, STATUS, 'В работе'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'статус'); assert.equal(g.chitat(ID).etap, 'Этап от DOT'); await p.waitForSelector('.fakty >> text=Этап от DOT');
+      await p.click('text=Отменить'); await zhdat(() => g.chitat(ID).status === 'ne-nachata', 'отмена'); const z = g.chitat(ID); assert.deepEqual(z.put.map((x) => x.tekst), [...bylo.put.map((x) => x.tekst), 'Запись DOT']); assert.equal(z.etap, 'Этап от DOT');
+      await p.click('.polosa'); await p.locator('.podz li:not(.gotova) input').first().click(); await zhdat(() => g.chitat(ID).podzadachi.filter((x) => x.gotovo).length === bylo.podzadachi.filter((x) => x.gotovo).length + 1, 'шаг');
+      await p.click('.podrobno .eshche'); await p.click('.podrobno >> text=Удалить'); await p.click('dialog button.opasno'); await zhdat(() => !g.gde(ID).length, 'удаление'); await p.click('text=Отменить'); await zhdat(() => g.gde(ID).length === 1, 'возврат'); assert.match(g.proverit(), /с ошибками: 0/);
+    },
+    'скрыть от Лёши и показать: задача переезжает между хранилищами': async () => {
+      const g = hranilishche(), p = await sKodom(g); await otkryt(p); assert.deepEqual(g.gde(ID), [OB]); await p.click('.podrobno .eshche');
+      await p.click('.podrobno button.tihaya:has-text("Лёш") >> nth=0'); await zhdat(() => g.gde(ID).join() === LI && g.chitat(ID).vidno === 'matvey', 'переезд в личные'); await p.waitForTimeout(100);
+      await p.click('text=Показать Лёше'); await zhdat(() => g.gde(ID).join() === OB && g.chitat(ID).vidno === 'obshchee', 'переезд в общие'); assert.match(g.proverit(), /с ошибками: 0/);
+    },
+    'сразу, но связь пропала: правка ждёт и записывается один раз': async () => {
+      const g = hranilishche(), p = await sKodom(g); await otkryt(p); g.poterya = true; const n = g.chitat(ID).put.length; await p.fill('.vvod textarea', 'ответ потерялся'); await p.keyboard.press('Enter'); await zhdat(() => !g.poterya, 'ответ потерян');
+      // Доска могла успеть повторить сама, тогда плашки уже нет. Главное — запись одна и очередь пуста.
+      await zhdat(async () => { await pokazatSnova(p); return (await p.evaluate(() => localStorage.getItem('zadachi.pravki'))) === '[]'; }, 'очередь пуста'); assert.equal(await p.locator('.plashka button').count(), 0); assert.equal(g.chitat(ID).put.length, n + 1);
+      g.sboy = true; await punkt(p, STATUS, 'Готово'); await p.waitForSelector('.plashka >> text=Не сохранено: 1 правка'); await p.reload(); await p.waitForSelector('.zadacha h1'); assert.match(await p.innerText(STATUS), /Готово/); g.sboy = false; await pokazatSnova(p); await zhdat(() => g.chitat(ID).status === 'gotovo', 'дошло само');
+    },
+    'код отключили: доска читается, правка не теряется, новый код её дописывает': async () => {
+      const g = hranilishche(), p = await sKodom(g); g.snimok(); g.neprinyato.add(KOD('matvey')); await otkryt(p); await punkt(p, STATUS, 'В работе'); await p.waitForSelector('.plashka button'); await p.reload(); await p.waitForSelector('text=Код GitHub больше не действует'); assert.match(await p.innerText(STATUS), /В работе/); await p.waitForSelector('.plashka >> text=Отправить');
+      g.neprinyato.clear(); await vstavit(p, 'matvey', KOD('matvey')); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'правка дописалась'); await zhdat(async () => !(await p.locator('.beda p').count()), 'предупреждение ушло');
+    },
+    'запись во время чтения не откатывается; код в задачу не вписать; битый файл не роняет': async () => {
+      const g = hranilishche(), p = await sKodom(g); await otkryt(p); const pusti = []; g.medlenno = () => new Promise((r) => { pusti.push(r); }); g.n[OB]++; await pokazatSnova(p); await zhdat(() => pusti.length === 2, 'чтение началось');
+      await punkt(p, STATUS, 'В работе'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'запись'); g.medlenno = null; pusti.forEach((f) => f()); await p.waitForTimeout(400); assert.match(await p.innerText(STATUS), /В работе/);
+      await p.fill('.vvod textarea', KOD('matvey')); await p.keyboard.press('Enter'); await p.waitForSelector('text=Это код доступа'); assert(!fs.readFileSync(g.fayl(ID), 'utf8').includes('github_pat'));
+      fs.writeFileSync(path.join(g.koren, OB, 'zadachi/bityy.json'), '{ой'); g.n[OB]++; await pokazatSnova(p); await p.waitForSelector('text=Не читаются файлы: bityy.json');
+    },
     'вход: без ссылки пусто, чужая ссылка не открывает, своя открывает и помнится': async () => {
       const g = hranilishche(), p = await stranica(g, ''); await p.waitForSelector('text=Открой доску по своей ссылке'); assert.equal(await p.locator('input').count(), 0);
       const drugoy = hranilishche(), q = await stranica(g, drugoy.matvey); await q.waitForSelector('text=Эта ссылка не подходит'); assert.equal(await q.locator('.shapka').count(), 0);
@@ -52,7 +141,7 @@ function hranilishche() {
       assert.equal(d.zadachi.length, zz.filter((z) => z.vidno !== 'matvey').length); assert(d.zadachi.every((z) => z.vidno === 'obshchee')); assert(zz.some((z) => z.vidno === 'matvey'));
       const syroe = fs.readFileSync(path.join(g.k, 'dannye/matvey.bin')); assert(!syroe.includes(Buffer.from('nazvanie')) && !syroe.includes(Buffer.from('Пассаж')));
     },
-    'правки → письмо → хранилище → сайт, повтор не вносится': async () => {
+    'без кода: правки → письмо → хранилище → сайт, повтор не вносится': async () => {
       const g = hranilishche(), p = await stranica(g); await otkryt(p); const bylo = g.chitat(ID);
       await punkt(p, STATUS, 'В работе'); await p.click('.polosa'); await p.locator('.podz li:not(.gotova) input').first().click();
       const dlinno = 'Позвонили в клуб, там подтвердили начало в пять вечера, на карточке время исправили и предупредили <b>гостей</b>';
