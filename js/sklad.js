@@ -1,7 +1,7 @@
 // Вход — личная ссылка: …/zadachi/#k=имя.секрет. Часть после решётки браузер на сервер не отправляет.
 // Ссылка открывает зашифрованный снимок задач рядом со страницей. В снимке может лежать код GitHub, тоже зашифрованный:
 // с ним доска читает и сохраняет задачи прямо в хранилище. Нет кода — задачи видны по снимку, правки уходят письмом.
-import { nalozhit } from './raznica.js';
+import { nalozhit } from './raznica.js?v=cde64ddb';
 
 const KLYUCH = 'zadachi.ssylka', KESH = 'zadachi.snimok', KOD = 'zadachi.kod';
 const API = 'https://api.github.com', VLADELEC = 'Matveymatvey52', VETKA = 'main';
@@ -26,8 +26,14 @@ export const chya = () => ssylka?.split('.')[0] || 'matvey';
 export const zhivoy = () => Boolean(kod);
 export const estSsylka = (kto) => Boolean(otkrytye[kto]);
 // Личная ссылка в адресе: null — нет, иначе та же или новая. После неё может идти страница: #k=имя.секрет/kod/matvey
+const SSYLKA = /k=([a-z-]+\.[A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])(\/[a-z]+\/[a-z0-9-]+)?/;
+const raskodirovat = (t) => { try { return decodeURIComponent(t); } catch { return t; } };
+// Из вставленного текста: '#k=…' или null.
+export const najtiSsylku = (t) => { const m = raskodirovat(t).match(SSYLKA); return m && `#${m[0]}`; };
+export const kusokSsylki = () => /k=/.test(raskodirovat(location.hash));
 export function izAdresa() {
-  const m = location.hash.match(/^#k=([a-z-]+\.[A-Za-z0-9_-]{43})(\/.*)?$/);
+  // Приложения иногда портят адрес: кодируют знаки или цепляют лишнее в конец.
+  const m = raskodirovat(location.hash).match(SSYLKA);
   if (!m) return null;
   if (m[2]) history.replaceState(null, '', `#${m[2]}`);
   if (m[1] === ssylka) return 'ta-zhe';

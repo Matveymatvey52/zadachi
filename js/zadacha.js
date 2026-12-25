@@ -1,8 +1,8 @@
 // Страница одной задачи: коротко сверху, остальное по нажатию.
-import { h, znachok, den, segodnya } from './pomoshch.js';
-import { S, imya, kogo, otKogo, proekt, statusImya, srochImya, cvet, otkryta, izmenit, smenitStatus, smenitPole, smenitTekst, srokTekst, zapis, ubrat, risuy, razvernut, uvidel } from './sostoyanie.js';
-import { menyu, menyuStatusa, podtverdit, lyudi } from './okna.js';
-import { srok } from './vidy.js';
+import { h, znachok, den, segodnya } from './pomoshch.js?v=cde64ddb';
+import { S, imya, kogo, otKogo, proekt, statusImya, srochImya, cvet, otkryta, izmenit, smenitStatus, smenitPole, smenitTekst, srokTekst, zapis, ubrat, risuy, razvernut, uvidel } from './sostoyanie.js?v=cde64ddb';
+import { menyu, menyuStatusa, podtverdit, lyudi } from './okna.js?v=cde64ddb';
+import { srok } from './vidy.js?v=cde64ddb';
 
 const vyrosti = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
 export const podrosti = (koren) => koren.querySelectorAll('textarea').forEach(vyrosti);

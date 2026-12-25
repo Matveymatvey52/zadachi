@@ -1,11 +1,11 @@
 // Каркас: вход, шапка, маршруты.
-import { h, znachok, davno, mnozh } from './pomoshch.js';
-import * as sklad from './sklad.js';
-import * as pravki from './pravki.js';
-import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js';
-import { glavnaya, odinProekt } from './vidy.js';
-import { zadacha, podrosti } from './zadacha.js';
-import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js';
+import { h, znachok, davno, mnozh } from './pomoshch.js?v=cde64ddb';
+import * as sklad from './sklad.js?v=cde64ddb';
+import * as pravki from './pravki.js?v=cde64ddb';
+import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=cde64ddb';
+import { glavnaya, odinProekt } from './vidy.js?v=cde64ddb';
+import { zadacha, podrosti } from './zadacha.js?v=cde64ddb';
+import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=cde64ddb';
 
 const koren = document.getElementById('koren');
 const LYUDI = { matvey: 'Матвей', lesha: 'Лёша' };
@@ -57,12 +57,26 @@ function risuyPlashku() {
   plashka.replaceChildren(...(n ? [h('span', {}, pravok), h('button', { class: 'knopka glav', onclick: () => otpravit(false) }, 'Отправить')] : []));
 }
 
+// ——— Нет ссылки или она не подошла ———
+function vhod() {
+  const pole = h('input', { required: true, autocomplete: 'off', placeholder: 'Вставь свою ссылку', 'aria-label': 'Личная ссылка' }), beda = h('p', { class: 'oshibka', role: 'alert' });
+  const ne = S.svyaz.vid === 'ssylka' ? S.svyaz.tekst : sklad.kusokSsylki() ? 'Ссылка скопировалась не целиком' : 'Открой доску по своей ссылке';
+  return h('main', { class: 'vhod' }, h('h1', {}, znachok('znak'), 'Задачи'), h('p', {}, ne),
+    h('form', { onsubmit: (e) => {
+      e.preventDefault();
+      const a = sklad.najtiSsylku(pole.value);
+      if (!a) { beda.textContent = /github_pat_/.test(pole.value) ? 'Это код. Сначала вставь ссылку' : 'Это не ссылка на доску'; return; }
+      S.svyaz = { vid: 'zhdu', tekst: '', kogda: 0 };
+      if (location.hash === a) marshrut(); else location.hash = a;
+    } }, pole, h('button', { class: 'knopka glav' }, 'Открыть')), beda);
+}
+
 // ——— Рисование ———
 let zhdyotKod = null; // открыли адрес #/kod/имя: покажем окно, как только доска загрузится
 const mesto = h('main', { id: 'mesto', tabindex: '-1' }), soobshcheniya = h('div', { class: 'soobshcheniya', role: 'status' });
 const VID = { glavnaya, proekt: () => odinProekt(S.ekran.id), zadacha: () => zadacha(S.ekran.id) };
 function narisovat(chto) {
-  if (!sklad.est() || S.svyaz.vid === 'ssylka') { koren.replaceChildren(h('main', { class: 'vhod' }, h('h1', {}, znachok('znak'), 'Задачи'), h('p', {}, S.svyaz.vid === 'ssylka' ? S.svyaz.tekst : 'Открой доску по своей ссылке'))); return; }
+  if (!sklad.est() || S.svyaz.vid === 'ssylka') { koren.replaceChildren(vhod()); return; }
   svyaz();
   if (chto === 'svyaz') return;
   if (!S.spr) {

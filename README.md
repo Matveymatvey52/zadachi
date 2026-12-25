@@ -44,6 +44,8 @@
 
 Чужих скриптов нет, и страница их не загрузит: это запрещено в `Content-Security-Policy`.
 
+Перед каждой отправкой: `node proverka/versiya.mjs`. Он ставит на файлы новый номер, иначе браузер до 10 минут показывает старую версию.
+
 Проверка: `node proverka/proba.js . <папка zadachi-dannye>`, нужен Playwright. Третьим можно дать адрес живого сайта. Просмотр одним файлом без GitHub: `python3 proverka/prosmotr.py . <папка zadachi-dannye> <куда.html> <путь к esbuild>`. Готовый файл содержит задачи, в этот репозиторий его не класть.
 
 Шрифты Golos Text и JetBrains Mono, лицензии OFL в `fonts/`.

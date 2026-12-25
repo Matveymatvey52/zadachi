@@ -56,6 +56,7 @@ function hranilishche() {
   g.snimok(); return g;
 }
 (async () => {
+  if (!zhivoy) console.log(execFileSync('node', [path.join(sayt, 'proverka/versiya.mjs'), '--proverit'], { encoding: 'utf8' }).trim());
   await new Promise((r) => srv.listen(0, r)); const url = zhivoy || `http://localhost:${srv.address().port}/`;
   const b = await chromium.launch(); const oshibki = [];
   const stranica = async (g, hvost = g.matvey) => {
@@ -91,6 +92,13 @@ function hranilishche() {
       const g = hranilishche(), p = await stranica(g, `${g.matvey}/kod/matvey`); await p.waitForSelector('dialog >> text=Твой код'); await p.fill('dialog input', KOD('matvey')); await p.click('dialog button.glav'); await p.waitForSelector('text=правки сохраняются сразу');
       await p.goto(`${url}${g.matvey}/kod/lesha`); await p.waitForSelector('dialog >> text=Код для Лёши'); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await p.waitForSelector('text=он обновит ссылку Лёши'); assert(!p.url().includes('k='));
       const q = await stranica(g, `${g.matvey}/z/${ID}`); await q.waitForSelector('.zadacha h1');
+    },
+    'ссылку можно вставить в поле, испорченный адрес понимается': async () => {
+      const g = hranilishche(), p = await stranica(g, ''), pole = '.vhod input', ok = '.vhod button';
+      await p.fill(pole, KOD('matvey')); await p.click(ok); await p.waitForSelector('text=Это код. Сначала вставь ссылку'); await p.fill(pole, 'привет'); await p.click(ok); await p.waitForSelector('text=Это не ссылка на доску');
+      await p.fill(pole, ` https://matveymatvey52.github.io/zadachi/${g.matvey}/kod/matvey `); await p.click(ok); await p.waitForSelector('dialog >> text=Твой код');
+      for (const t of [g.matvey.replace('=', '%3D'), `${g.matvey}**`, `${g.matvey}/kod/matvey)`]) { const q = await stranica(g, t); await q.waitForSelector('.cifry'); }
+      const n = await stranica(g, g.matvey.slice(0, -4)); await n.waitForSelector('text=Ссылка скопировалась не целиком');
     },
     'код вставлен один раз: другое устройство по той же ссылке сохраняет сразу': async () => {
       const g = hranilishche(); await sKodom(g); g.snimok(); const q = await stranica(g); await otkryt(q); await punkt(q, STATUS, 'В работе'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'запись со второго устройства');
@@ -134,7 +142,7 @@ function hranilishche() {
       fs.writeFileSync(path.join(g.koren, OB, 'zadachi/bityy.json'), '{ой'); g.n[OB]++; await pokazatSnova(p); await p.waitForSelector('text=Не читаются файлы: bityy.json');
     },
     'вход: без ссылки пусто, чужая ссылка не открывает, своя открывает и помнится': async () => {
-      const g = hranilishche(), p = await stranica(g, ''); await p.waitForSelector('text=Открой доску по своей ссылке'); assert.equal(await p.locator('input').count(), 0);
+      const g = hranilishche(), p = await stranica(g, ''); await p.waitForSelector('text=Открой доску по своей ссылке');
       const drugoy = hranilishche(), q = await stranica(g, drugoy.matvey); await q.waitForSelector('text=Эта ссылка не подходит'); assert.equal(await q.locator('.shapka').count(), 0);
       await p.evaluate((h) => { location.hash = h; }, g.matvey); await p.waitForSelector('.cifry'); assert.equal(await p.innerText('.ya'), 'М');
       await p.goto(url); await p.reload(); await p.waitForSelector('.cifry'); assert.equal(await p.evaluate(() => localStorage.getItem('zadachi.klyuch')), null);
