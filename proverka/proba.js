@@ -104,6 +104,11 @@ function hranilishche() {
       await n.evaluate((h) => { document.dispatchEvent(new Event('visibilitychange')); location.hash = h; }, L); await n.waitForTimeout(200); g.zhdi = null; pusti(); await zakryt(n);
       g.snimok(); const d = await stranica(g, L); await zakryt(d);
     },
+    'Лёша открыл ссылку раньше своего кода: правка ждёт и сохраняется сама, когда код появился': async () => {
+      const g = hranilishche(), l = await stranica(g, g.lesha); await otkryt(l); await punkt(l, STATUS, 'В работе'); await l.waitForSelector('.plashka >> text=Отправить'); assert.equal(g.chitat(ID).status, 'ne-nachata');
+      const m = await sKodom(g); await vstavit(m, 'lesha', KOD('lesha')); await m.waitForSelector('text=он обновит ссылку Лёши'); g.snimok(); await pokazatSnova(l);
+      await zhdat(() => g.chitat(ID).status === 'v-rabote', 'правка Лёши дошла'); assert.equal(g.chitat(ID).put.at(-1).kto, 'lesha'); await zhdat(async () => !(await l.locator('.plashka button').count()), 'плашка ушла');
+    },
     'ссылку можно вставить в поле, испорченный адрес понимается': async () => {
       const g = hranilishche(), p = await stranica(g, ''), pole = '.vhod input', ok = '.vhod button';
       await p.fill(pole, KOD('matvey')); await p.click(ok); await p.waitForSelector('text=Это код. Сначала вставь ссылку'); await p.fill(pole, 'привет'); await p.click(ok); await p.waitForSelector('text=Это не ссылка на доску');
