@@ -76,7 +76,7 @@ export async function zagruzit(klyuchik) {
 // Файл могли поправить руками: недостающие поля не должны ронять доску.
 function popravit(z, id) {
   if (!z || typeof z !== 'object' || !z.nazvanie) throw new Error('нет названия');
-  const pustoy = { proekt: 'idei', tema: '', status: 'ne-nachata', etap: '', srochnost: 'planovo', srochnost_osnova: 'vyvod', srok: null, postavil: 'ne-zapisano', otvechaet: [], zhdem: null, sozdano: '2026-12-25', zachem: '', zachem_osnova: 'neizvestno', rezultat: '', vyvod: '', podzadachi: [], put: [], istochniki: [], vidno: 'obshchee', obnovleno: '2026-12-25T00:00:00Z', obnovil: 'ne-zapisano' };
+  const pustoy = { proekt: 'idei', tema: '', status: 'ne-nachata', etap: '', srochnost: 'planovo', srochnost_osnova: 'vyvod', srok: null, postavil: 'ne-zapisano', otvechaet: [], zhdem: null, sozdano: '2026-12-25', zachem: '', zachem_osnova: 'neizvestno', rezultat: '', vyvod: '', podrobno: {}, podzadachi: [], put: [], istochniki: [], vidno: 'obshchee', obnovleno: '2026-12-25T00:00:00Z', obnovil: 'ne-zapisano' };
   return { ...pustoy, ...z, id };
 }
 export function izKesha() {

@@ -1,6 +1,6 @@
 // Проверка сайта на поддельном GitHub: вход, правки, столкновения, чужие правки, отказ в записи.
 const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert'), crypto = require('crypto');
-const [sayt, dannye] = process.argv.slice(2);
+const [sayt, dannye, zhivoy] = process.argv.slice(2); // третьим можно дать адрес живого сайта: страница оттуда, GitHub всё равно поддельный
 const TIP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/json', '.png': 'image/png' };
 const srv = http.createServer((q, o) => { const f = path.join(sayt, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { o.writeHead(e ? 404 : 200, { 'content-type': TIP[path.extname(f)] || 'text/plain' }); o.end(d); }); });
 const hesh = (s) => crypto.createHash('sha1').update(s).digest('hex');
@@ -31,79 +31,95 @@ function github() {
   return g;
 }
 (async () => {
-  await new Promise((r) => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`;
+  await new Promise((r) => srv.listen(0, r)); const url = zhivoy || `http://localhost:${srv.address().port}/`;
   const b = await chromium.launch(); const oshibki = [];
   const stranica = async (g, vosti = true) => {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c.route('https://api.github.com/**', g.otvet);
-    const p = await c.newPage(); p.setDefaultTimeout(4000);
+    const p = await c.newPage(); p.setDefaultTimeout(zhivoy ? 15000 : 4000);
     p.on('pageerror', (e) => oshibki.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/status of (401|403|409|404)/.test(m.text()) && oshibki.push(m.text()));
     if (vosti) await p.addInitScript(() => { if (!localStorage.getItem('zadachi.klyuch')) { localStorage.setItem('zadachi.klyuch', 'horoshiy'); localStorage.setItem('zadachi.ya', '"matvey"'); } });
     await p.goto(url); return p;
   };
   const ID = fs.readdirSync(dannye + '/zadachi').map((f) => f.slice(0, -5)).find((i) => { const z = JSON.parse(fs.readFileSync(`${dannye}/zadachi/${i}.json`)); return z.status === 'ne-nachata' && z.podzadachi.some((p) => !p.gotovo); });
-  const otkryt = async (p, id = ID) => { await p.goto(`${url}#/doska/${id}`); await p.waitForSelector('.panel h1'); };
-  const zhdat = async (f, chto) => { for (let i = 0; i < 60; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('не дождались: ' + chto); };
+  const otkryt = async (p, id = ID) => { await p.goto(`${url}#/z/${id}`); await p.waitForSelector('.zadacha h1'); };
+  const zhdat = async (f, chto) => { for (let i = 0; i < 80; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('не дождались: ' + chto); };
+  const punkt = async (p, knopka, t) => { await p.click(knopka); await p.click(`.menyu button:has-text("${t}")`); };
+  const STATUS = '.fishka >> nth=0', SROCH = '.fishka >> nth=1', SROK = '.fishka >> nth=2';
+  const pokazatSnova = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   const proby = {
-    'вход: плохой и хороший ключ, адрес нового ключа': async () => {
+    'вход: плохой и хороший ключ, адрес нового ключа, скрытое от Лёши': async () => {
       const g = github(), p = await stranica(g, false);
-      await p.fill('.vhod input', 'plohoy'); await p.click('text=Открыть доску'); await p.waitForSelector('text=GitHub не принял ключ');
+      await p.fill('.vhod input', 'plohoy'); await p.click('.vhod button.glav'); await p.waitForSelector('text=GitHub не принял ключ');
       assert(!(await p.evaluate(() => localStorage.getItem('zadachi.klyuch'))));
       assert(/contents=write/.test(await p.getAttribute('.vhod ol a', 'href')));
-      await p.click('.vhod button:has-text("Лёша")'); await p.fill('.vhod input', 'horoshiy'); await p.click('text=Открыть доску'); await p.waitForSelector('.svodka');
-      assert.match(await p.innerText('.ya'), /Лёша/); assert.equal(await p.locator('.novoe').count(), 0);
-      const skryto = [...g.fayly.values()].map((t) => JSON.parse(t)).filter((z) => z.vidno === 'matvey');
-      await p.goto(url + '#/spisok'); if (skryto[0]) assert.equal(await p.locator(`text=${skryto[0].nazvanie}`).count(), 0);
-      await p.reload(); await p.waitForSelector('.vid-spisok');
+      await p.click('.vhod button:has-text("Лёша")'); await p.fill('.vhod input', 'horoshiy'); await p.click('.vhod button.glav'); await p.waitForSelector('.cifry');
+      assert.equal(await p.innerText('.ya'), 'Л'); assert.equal(await p.locator('.novoe').count(), 0); await p.waitForSelector('.i-drugoy >> text=ждут Матвея');
+      const skryto = [...g.fayly.values()].map((t) => JSON.parse(t)).find((z) => z.vidno === 'matvey' && z.status !== 'gotovo');
+      if (skryto) { await p.goto(`${url}#/p/${skryto.proekt}`); await p.waitForSelector('.odin-proekt'); assert.equal(await p.locator(`text=${skryto.nazvanie}`).count(), 0); }
+      await p.reload(); await p.waitForSelector('.shapka');
     },
-    'статус, отмена, подзадача, запись в путь': async () => {
+    'статус, отмена, шаг, запись в путь': async () => {
       const g = github(), p = await stranica(g); await otkryt(p);
-      await p.selectOption('select[aria-label="Статус"]', 'v-rabote'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'статус');
-      let z = g.chitat(ID); assert.equal(z.obnovil, 'matvey'); assert.match(z.put.at(-1).tekst, /→ В работе/); assert.match(g.zapisi[0][2], /^Матвей: Статус: В работе/);
-      await p.click('text=Отменить'); await zhdat(() => g.chitat(ID).status === 'ne-nachata', 'отмена'); assert(!g.chitat(ID).put.some((x) => /→ В работе/.test(x.tekst)));
+      await punkt(p, STATUS, 'В работе'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'статус');
+      const z = g.chitat(ID); assert.equal(z.obnovil, 'matvey'); assert.equal(z.put.at(-1).tekst, 'В работе'); assert.match(g.zapisi[0][2], /^Матвей: В работе/);
+      await p.click('text=Отменить'); await zhdat(() => g.chitat(ID).status === 'ne-nachata', 'отмена'); assert.notEqual(g.chitat(ID).put.at(-1).tekst, 'В работе');
       const do_ = g.chitat(ID).podzadachi.filter((x) => x.gotovo).length;
-      await p.locator('.podz li:not(.gotova) input').first().click(); await zhdat(() => g.chitat(ID).podzadachi.filter((x) => x.gotovo).length === do_ + 1, 'подзадача');
-      await p.click('.vidy .v-reshili'); await p.fill('.vvod textarea', 'Берём <b>вариант</b> «Б»'); await p.click('.vvod button'); await zhdat(() => g.chitat(ID).put.at(-1).vid === 'reshili', 'путь');
+      await p.click('.polosa'); await p.locator('.podz li:not(.gotova) input').first().click(); await zhdat(() => g.chitat(ID).podzadachi.filter((x) => x.gotovo).length === do_ + 1, 'шаг');
+      await p.fill('.vvod textarea', 'Берём <b>вариант</b> «Б»'); await p.click('.vidy .v-reshili'); await p.click('.vidy .glav'); await zhdat(() => g.chitat(ID).put.at(-1).vid === 'reshili', 'путь');
       assert.equal(g.chitat(ID).put.at(-1).tekst, 'Берём <b>вариант</b> «Б»'); await p.waitForSelector('.shag >> text=Берём <b>вариант</b> «Б»'); assert.equal(await p.inputValue('.vvod textarea'), '');
+    },
+    'длинная запись: сверху коротко, по нажатию целиком': async () => {
+      const g = github(), p = await stranica(g); await otkryt(p); const dlinno = 'Позвонили в клуб, там подтвердили начало в пять вечера, на карточке время исправили и предупредили гостей';
+      await p.fill('.vvod textarea', dlinno); await p.keyboard.press('Enter'); await zhdat(() => g.chitat(ID).put.at(-1).podrobno === dlinno, 'подробно');
+      const t = g.chitat(ID).put.at(-1).tekst; assert(t.length <= 60 && t.endsWith('…'), t);
+      await p.click('.shag >> nth=0 >> button'); await p.waitForSelector(`.shag-telo >> text=${dlinno}`);
+      const bylo = g.chitat(ID), ves = bylo.podrobno.rezultat || bylo.rezultat; await p.click('.tekst[aria-label^="Хотим"]'); assert.equal(await p.inputValue('.pravka textarea'), ves);
+      await p.fill('.pravka textarea', 'Новый результат'); await p.keyboard.press('Enter'); await zhdat(() => g.chitat(ID).rezultat === 'Новый результат', 'правка');
+      const st = g.chitat(ID); assert(!st.podrobno.rezultat); if (ves) assert.equal(st.put.at(-1).podrobno, `Было: ${ves}`);
     },
     'столкновение: чужая правка не теряется': async () => {
       const g = github(), p = await stranica(g); await otkryt(p);
       g.pered = () => { const z = g.chitat(ID); z.etap = 'Этап от DOT'; z.put.push({ data: '2026-12-25', kto: 'dot', vid: 'zametka', tekst: 'Запись DOT' }); g.polozhit(ID + '.json', JSON.stringify(z)); };
-      await p.selectOption('select[aria-label="Срочность"]', 'goryacho'); await zhdat(() => g.chitat(ID).srochnost === 'goryacho', 'срочность');
-      const z = g.chitat(ID); assert.equal(z.etap, 'Этап от DOT'); assert(z.put.some((x) => x.tekst === 'Запись DOT')); assert(z.put.some((x) => /Срочность: Горит/.test(x.tekst))); await p.waitForSelector('.panel >> text=Этап от DOT');
+      const novaya = g.chitat(ID).srochnost === 'goryacho' ? ['Скоро', 'skoro'] : ['Горит', 'goryacho'];
+      await punkt(p, SROCH, novaya[0]); await zhdat(() => g.chitat(ID).srochnost === novaya[1], 'срочность');
+      const z = g.chitat(ID); assert.equal(z.etap, 'Этап от DOT'); assert(z.put.some((x) => x.tekst === 'Запись DOT')); assert(z.put.some((x) => x.tekst === `Срочность: ${novaya[0]}`)); await p.waitForSelector('.fakty >> text=Этап от DOT');
     },
     'чужое обновление приходит само, черновик и курсор целы, битый файл не роняет': async () => {
       const g = github(), p = await stranica(g); await otkryt(p); await p.click('.vvod textarea'); await p.keyboard.type('недописанная мыс');
-      const z = g.chitat(ID); z.nazvanie = 'Новое имя от DOT <img src=x onerror=alert(1)>'; z.obnovil = 'dot'; z.obnovleno = '2027-01-01T00:00:00Z'; g.polozhit(ID + '.json', JSON.stringify(z)); g.polozhit('bityy.json', '{ой');
-      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForSelector('.panel h1:has-text("Новое имя от DOT <img")');
+      const z = g.chitat(ID); z.nazvanie = 'Имя от DOT <img src=x onerror=alert(1)>'; z.obnovil = 'dot'; z.obnovleno = '2027-01-01T00:00:00Z'; g.polozhit(ID + '.json', JSON.stringify(z)); g.polozhit('bityy.json', '{ой');
+      await pokazatSnova(p); await p.waitForSelector('.zadacha h1:has-text("Имя от DOT <img")');
       await p.keyboard.type('ль'); assert.equal(await p.inputValue('.vvod textarea'), 'недописанная мысль'); await p.waitForSelector('text=Не читаются файлы: bityy.json');
-      const n = g.etagov; await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(150); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await zhdat(() => g.etagov > n, 'ответ «не менялось»');
+      const n = g.etagov; await pokazatSnova(p); await p.waitForTimeout(150); await pokazatSnova(p); await zhdat(() => g.etagov > n, 'ответ «не менялось»');
     },
     'ключ только для чтения: правка откатывается': async () => {
-      const g = github(), p = await stranica(g); g.otkaz = 403; await otkryt(p); await p.selectOption('select[aria-label="Статус"]', 'gotovo'); await p.waitForSelector('text=Ключ умеет только читать');
-      assert.equal(await p.inputValue('select[aria-label="Статус"]'), 'ne-nachata');
-      await p.fill('.vvod textarea', 'не потеряйся'); await p.click('.vvod button'); await zhdat(async () => (await p.inputValue('.vvod textarea')) === 'не потеряйся', 'черновик вернулся');
+      const g = github(), p = await stranica(g); g.otkaz = 403; await otkryt(p); await punkt(p, STATUS, 'Готово'); await p.waitForSelector('text=Ключ умеет только читать');
+      assert.match(await p.innerText(STATUS), /Не начата/);
+      await p.fill('.vvod textarea', 'не потеряйся'); await p.keyboard.press('Enter'); await zhdat(async () => (await p.inputValue('.vvod textarea')) === 'не потеряйся', 'черновик вернулся');
     },
-    'новая задача, «ждём», правка текста, удаление': async () => {
-      const g = github(), p = await stranica(g); await p.waitForSelector('.svodka'); await p.keyboard.press('n');
-      await p.fill('dialog input[required]', 'Сверить цены у ресторанов'); await p.fill('dialog textarea >> nth=0', 'Гости жаловались'); await p.fill('dialog textarea >> nth=2', 'Первая\nВторая\n'); await p.click('text=Поставить задачу');
-      await zhdat(() => g.fayly.has('seeto-sverit-tseny-u-restoranov.json'), 'файл'); const id = 'seeto-sverit-tseny-u-restoranov'; let z = g.chitat(id);
-      assert.deepEqual([z.postavil, z.zachem_osnova, z.podzadachi.length, z.put.length], ['matvey', 'zapisano', 2, 1]);
-      await p.waitForSelector('.panel h1:has-text("Сверить цены")'); await p.selectOption('select[aria-label="Статус"]', 'zhdet'); await p.selectOption('dialog select', 'lesha'); await p.fill('dialog textarea', 'список мест'); await p.click('dialog >> text=Сохранить');
-      await zhdat(() => g.chitat(id).zhdem?.kogo === 'lesha', 'ждём'); await p.waitForSelector('.zhdem >> text=Ждём: Лёша');
-      await p.click('[aria-label="Править: К чему пришли"]'); await p.keyboard.type('Цены есть у половины'); await p.keyboard.press('Control+Enter'); await zhdat(() => g.chitat(id).vyvod === 'Цены есть у половины', 'вывод');
-      await p.fill('.svoy input[type=date]', '2026-12-20'); await zhdat(() => g.chitat(id).srok === '2026-12-20', 'срок'); await p.waitForSelector('.srok.pozdno');
-      await p.click('text=Удалить задачу'); await p.click('dialog button.opasno'); await zhdat(() => !g.fayly.has(id + '.json'), 'удаление'); assert.equal(await p.locator('.panel').count(), 0);
+    'новая задача, «ждём», срок, «решено», удаление': async () => {
+      const g = github(), p = await stranica(g); await p.waitForSelector('.cifry'); await p.keyboard.press('n');
+      await p.fill('dialog input[required]', 'Сверить цены у ресторанов'); await p.click('dialog summary'); await p.fill('dialog textarea >> nth=0', 'Гости жаловались'); await p.fill('dialog textarea >> nth=2', 'Первая\nВторая\n'); await p.click('dialog >> text=Поставить');
+      const id = 'seeto-sverit-tseny-u-restoranov'; await zhdat(() => g.fayly.has(id + '.json'), 'файл'); const z = g.chitat(id); if (process.env.SOHRANIT) fs.writeFileSync(`${process.env.SOHRANIT}/${id}.json`, g.fayly.get(id + '.json'));
+      assert.deepEqual([z.postavil, z.zachem, z.zachem_osnova, z.podzadachi.length, z.put.length], ['matvey', 'Гости жаловались', 'zapisano', 2, 1]);
+      await p.waitForSelector('.zadacha h1:has-text("Сверить цены")'); await punkt(p, STATUS, 'Ждёт ответа'); await p.selectOption('dialog select', 'lesha'); await p.fill('dialog input', 'список мест'); await p.click('dialog >> text=Сохранить');
+      await zhdat(() => g.chitat(id).zhdem?.kogo === 'lesha', 'ждём'); await p.waitForSelector('.nuzhno >> text=Нужно от Лёши');
+      await punkt(p, SROK, 'Завтра'); await zhdat(() => g.chitat(id).srok, 'срок'); assert.equal(await p.innerText(SROK), 'завтра');
+      await p.fill('.so-srokom input', '2026-12-20', { force: true }); await zhdat(() => g.chitat(id).srok === '2026-12-20', 'дата'); await p.waitForSelector('.srok.pozdno');
+      await p.click('text=Решено'); await zhdat(() => g.chitat(id).status === 'v-rabote' && !g.chitat(id).zhdem, 'решено');
+      await p.click('.podrobno .eshche'); await p.click('.podrobno >> text=Удалить'); await p.click('dialog button.opasno'); await zhdat(() => !g.fayly.has(id + '.json'), 'удаление'); await p.waitForSelector('.odin-proekt');
     },
-    'поиск, команды, перетаскивание, Esc': async () => {
-      const g = github(), p = await stranica(g); await p.waitForSelector('.svodka'); const ime = g.chitat(ID).nazvanie;
-      await p.fill('.komanda', ime.slice(0, 18)); await p.waitForSelector(`.vid-spisok .nazv:has-text("${ime.slice(0, 18)}")`); await p.keyboard.press('Escape'); await p.waitForSelector('.svodka');
-      await p.keyboard.press('/'); await p.keyboard.type('доск'); await p.keyboard.press('Enter'); await p.waitForSelector('.doska');
-      await p.dragAndDrop(`a.kartochka[href$="/${ID}"]`, '.kolonka >> nth=1'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'перетащили');
-      await otkryt(p); await p.keyboard.press('Escape'); await zhdat(async () => (await p.locator('.panel').count()) === 0, 'Esc');
+    'главная: цифры, проекты, отбор, статус из списка, поиск, Esc': async () => {
+      const g = github(), p = await stranica(g); await p.waitForSelector('.cifry'); const zz = [...g.fayly.values()].map((t) => JSON.parse(t)), otkr = zz.filter((z) => z.status !== 'gotovo' && z.status !== 'otlozhena');
+      assert.equal(Number(await p.innerText('.i-ya b')), otkr.filter((z) => z.zhdem?.kogo === 'matvey').length); assert.equal(await p.locator('.kvadraty .kv').count(), otkr.length);
+      await p.click('.i-ya'); assert(await p.locator('.seychas .stroka').count() <= 5); await p.click('.seychas .eshche'); assert.equal(await p.locator('.seychas .stroka').count(), otkr.filter((z) => z.zhdem?.kogo === 'matvey').length);
+      await p.click('.shapka >> text=Лёша'); assert(await p.locator('.kvadraty .kv').count() < otkr.length); await p.click('.shapka >> text=Все');
+      const z = g.chitat(ID); await p.click(`.pr-imya[href="#/p/${z.proekt}"]`); await p.waitForSelector('.odin-proekt h1'); await punkt(p, `.stroka:has(a[href="#/z/${ID}"]) .smenit`, 'В работе'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'статус из списка');
+      await p.keyboard.press('/'); await p.keyboard.type(z.nazvanie.slice(0, 14)); await p.waitForSelector(`.poisk li:has-text("${z.nazvanie}")`); await p.keyboard.press('Enter'); await p.waitForSelector(`.zadacha h1:has-text("${z.nazvanie}")`);
+      await p.keyboard.press('Escape'); await p.waitForSelector('.odin-proekt'); await p.keyboard.press('Escape'); await p.waitForSelector('.cifry');
     },
     'нет сети: видно сохранённое': async () => {
-      const g = github(), p = await stranica(g); await p.waitForSelector('.svodka'); await p.context().unroute('https://api.github.com/**'); await p.context().route('https://api.github.com/**', (r) => r.abort()); oshibki.length = 0;
-      await p.reload(); await p.waitForSelector('text=Нет связи с GitHub. Показываю сохранённое'); assert(await p.locator('.svodka').count()); await p.waitForTimeout(100); while (oshibki.some((o) => /ERR_FAILED/.test(o))) oshibki.splice(oshibki.findIndex((o) => /ERR_FAILED/.test(o)), 1);
+      const g = github(), p = await stranica(g); await p.waitForSelector('.cifry'); await p.context().unroute('https://api.github.com/**'); await p.context().route('https://api.github.com/**', (r) => r.abort());
+      p.removeAllListeners('console'); await p.reload(); await p.waitForSelector('text=Нет связи с GitHub. Показываю сохранённое'); assert(await p.locator('.cifry').count());
     },
   };
   let ploho = 0;

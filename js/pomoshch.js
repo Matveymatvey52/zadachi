@@ -33,9 +33,9 @@ const RISUNKI = {
   zamok: ['M4 7.5h8v6H4zM5.6 7.5V5.2a2.4 2.4 0 0 1 4.8 0v2.3'],
   zakryt: ['M4 4l8 8M12 4l-8 8'],
   plyus: ['M8 3v10M3 8h10'],
+  lupa: ['c 7 7 4.4', 'M10.4 10.4L13.6 13.6'],
   strelka: ['M6 3.5L10.5 8 6 12.5'],
   nazad: ['M10 3.5L5.5 8 10 12.5'],
-  karandash: ['M3 13l.7-2.9L10.9 3l2.1 2.1-7.1 7.2z'],
 };
 export function znachok(imya, klass = '') {
   const svg = document.createElementNS(NS, 'svg');
@@ -55,23 +55,6 @@ export function znachok(imya, klass = '') {
   }
   return svg;
 }
-// Срочность: четыре столбика, чтобы читалось и без цвета.
-export function stolbiki(uroven) {
-  const n = { goryacho: 4, skoro: 3, planovo: 2, potom: 1 }[uroven] || 1;
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 12');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', `stolb st-${uroven}`);
-  for (let i = 0; i < 4; i++) {
-    const r = document.createElementNS(NS, 'rect');
-    const vys = 3 + i * 3;
-    for (const [k, v] of Object.entries({ x: i * 4, y: 12 - vys, width: 2.6, height: vys, rx: 0.6 })) r.setAttribute(k, v);
-    if (i < n) r.setAttribute('class', 'est');
-    svg.append(r);
-  }
-  return svg;
-}
-
 const MES = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const MES_P = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const DNI = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
@@ -98,10 +81,10 @@ export function mnozh(n, odin, dva, pyat) {
 }
 export function srokSlovom(s) {
   const n = cherez(s);
-  if (n < 0) return `просрочено, ${-n} ${mnozh(n, 'день', 'дня', 'дней')}`;
+  if (n < 0) return `просрочено ${-n} ${mnozh(n, 'день', 'дня', 'дней')}`;
   if (n === 0) return 'сегодня';
   if (n === 1) return 'завтра';
-  return `до ${den(s)}`;
+  return den(s);
 }
 export function davno(ms) {
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
@@ -117,3 +100,10 @@ export function latinicey(s) {
   return [...s.toLowerCase()].map((c) => BUKVY[c] ?? c).join('').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '');
 }
 export const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е');
+// Длинный текст: наверх идёт короткая фраза, целиком он остаётся в подробностях.
+export function korotko(t, skolko = 60) {
+  const ves = t.trim();
+  if (ves.length <= skolko && !ves.includes('\n')) return { tekst: ves };
+  const kusok = ves.replace(/\s+/g, ' ').slice(0, skolko - 1);
+  return { tekst: `${kusok.replace(/\s\S*$/, '').replace(/[.,;:—–-]+$/, '') || kusok}…`, podrobno: ves };
+}

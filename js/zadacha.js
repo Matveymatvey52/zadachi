@@ -1,216 +1,138 @@
-// Страница задачи, новая задача, вопрос «кого ждём».
-import { h, znachok, den, latinicey, segodnya } from './pomoshch.js';
-import { S, imya, proekt, statusImya, srochImya, izmenit, smenitStatus, smenitPole, srokTekst, zapis, sozdat, ubrat, risuy, uvidel } from './sostoyanie.js';
-import { metkaSroka } from './vidy.js';
+// Страница одной задачи: коротко сверху, остальное по нажатию.
+import { h, znachok, den, segodnya } from './pomoshch.js';
+import { S, imya, kogo, otKogo, proekt, statusImya, srochImya, cvet, otkryta, izmenit, smenitStatus, smenitPole, smenitTekst, srokTekst, zapis, ubrat, risuy, razvernut, uvidel } from './sostoyanie.js';
+import { menyu, menyuStatusa, podtverdit, lyudi } from './okna.js';
+import { srok } from './vidy.js';
 
-const vybor = (nabor, tekushchee, delo, podpis) => h('select', { 'aria-label': podpis, onchange: (e) => delo(e.target.value) },
-  Object.entries(nabor).map(([k, v]) => { const o = h('option', { value: k }, v.imya || v); o.selected = k === tekushchee; return o; }));
-const ctrlEnter = (delo) => (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); delo(); } };
 const vyrosti = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
 export const podrosti = (koren) => koren.querySelectorAll('textarea').forEach(vyrosti);
 
-// Текст, который правится на месте.
-function pole(z, k, { podpis, pusto, posle, primechanie, tag = 'p' }) {
+// Текст правится нажатием на него самого.
+function tekst(z, k, imyaPolya, pusto = 'добавить', klass = '') {
   const kl = `${z.id}:${k}`;
-  const nachat = () => { S.chernoviki.set(kl, z[k]); risuy(); document.querySelector(`[data-fokus="${kl}"]`)?.focus(); };
   if (S.chernoviki.has(kl)) {
-    const zakonchit = () => {
+    const brosit = () => { S.chernoviki.delete(kl); risuy(); };
+    const sohranit = () => {
       const t = S.chernoviki.get(kl).trim();
-      if (k === 'nazvanie' && !t) return;
+      if (t === (z.podrobno?.[k] || z[k]) || (k === 'nazvanie' && !t)) { brosit(); return; }
       S.chernoviki.delete(kl);
-      if (t !== z[k]) posle ? posle(t) : smenitPole(z.id, k, t); else risuy();
+      smenitTekst(z.id, k, t, imyaPolya);
     };
     return h('div', { class: 'pravka' },
-      h('textarea', { 'data-fokus': kl, 'aria-label': podpis, rows: 2, value: S.chernoviki.get(kl), maxlength: k === 'nazvanie' ? 110 : null,
-        oninput: (e) => { S.chernoviki.set(kl, e.target.value); vyrosti(e.target); }, onkeydown: ctrlEnter(zakonchit) }),
-      h('div', { class: 'ryad' }, h('button', { class: 'knopka glav', onclick: zakonchit }, 'Сохранить'),
-        h('button', { class: 'knopka', onclick: () => { S.chernoviki.delete(kl); risuy(); } }, 'Отмена')));
+      h('textarea', { 'data-fokus': kl, 'aria-label': imyaPolya, rows: 1, value: S.chernoviki.get(kl), oninput: (e) => { S.chernoviki.set(kl, e.target.value); vyrosti(e.target); },
+        onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sohranit(); } else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); brosit(); } } }),
+      h('button', { class: 'knopka glav', onclick: sohranit }, 'Сохранить'));
   }
-  return h('div', { class: 'pole' },
-    z[k] ? h(tag, {}, z[k]) : h('p', { class: 'pusto' }, pusto),
-    h('button', { class: 'pravit', onclick: nachat, 'aria-label': `Править: ${podpis}`, title: 'Править' }, znachok('karandash')),
-    primechanie && z[k] && h('p', { class: 'prim' }, primechanie));
-}
-const blok = (zag, ...chto) => h('section', { class: 'blok' }, h('h2', {}, zag), ...chto);
-
-function ktoDelaet(z) {
-  const kl = `${z.id}:lyudi`;
-  return h('details', { class: 'lyudi', open: S.chernoviki.get(kl), ontoggle: (e) => S.chernoviki.set(kl, e.target.open) },
-    h('summary', {}, z.otvechaet.map(imya).join(', ') || 'Не назначено'),
-    h('div', {}, Object.entries(S.spr.lyudi).filter(([k]) => k !== 'ne-zapisano').map(([k, l]) => h('label', {},
-      h('input', { type: 'checkbox', checked: z.otvechaet.includes(k), onchange: (e) => {
-        const est = e.target.checked;
-        izmenit(z.id, (x) => {
-          x.otvechaet = est ? [...new Set([...x.otvechaet, k])] : x.otvechaet.filter((y) => y !== k);
-          x.put.push(zapis('izmenili', `Кто делает: ${x.otvechaet.map(imya).join(', ') || 'не назначено'}`));
-        }, est ? `Делает ${l.imya}` : `Больше не делает ${l.imya}`);
-      } }), l.imya))));
+  return h('button', { class: `tekst ${klass} ${z[k] ? '' : 'net'}`, title: 'Нажми, чтобы поправить', 'aria-label': `${imyaPolya}: ${z[k] || pusto}. Править`,
+    onclick: () => { S.chernoviki.set(kl, z.podrobno?.[k] || z[k]); risuy(); const t = document.querySelector(`[data-fokus="${CSS.escape(kl)}"]`); t?.focus(); t?.setSelectionRange(t.value.length, t.value.length); } }, z[k] || pusto);
 }
 
-function put(z) {
-  let proshlyy = null;
-  return h('ol', { class: 'put' }, z.put.map((p) => {
-    const novyyDen = p.data !== proshlyy; proshlyy = p.data;
-    return h('li', { class: `shag v-${p.vid}` },
-      h('time', { datetime: p.data }, novyyDen ? den(p.data) : ''),
-      h('div', {},
-        h('p', { class: 'shag-kto' }, imya(p.kto), h('span', {}, S.spr.sobytiya[p.vid])),
-        h('div', { class: 'shag-telo' }, p.citata && h('blockquote', {}, p.citata), h('p', {}, p.tekst))));
-  }));
+function menyuSroka(u, z) {
+  const cherezDney = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const postavit = (v) => { if (v !== z.srok) smenitPole(z.id, 'srok', v, srokTekst(v)); };
+  const data = u.parentNode.querySelector('input[type=date]');
+  menyu(u, [['Сегодня', 0], ['Завтра', 1], ['Через неделю', 7]].map(([t, n]) => ({ tekst: t, delo: () => postavit(cherezDney(n)) })).concat([
+    { tekst: 'Выбрать дату', delo: () => { try { data.showPicker(); } catch { data.focus(); } } }, z.srok && { tekst: 'Без срока', delo: () => postavit(null) }]), 'Срок');
 }
-const VIDY = { dobavili: 'Дополнение', reshili: 'Решение', sdelali: 'Сделано', vopros: 'Вопрос', zatyk: 'Затык' };
-function dopisat(z) {
-  const kl = `${z.id}:novoe`, klv = `${z.id}:novoe-vid`;
-  const vid = S.chernoviki.get(klv) || 'dobavili';
-  const otpravit = async () => {
-    const t = (S.chernoviki.get(kl) || '').trim();
-    if (!t) { document.querySelector(`[data-fokus="${kl}"]`)?.focus(); return; }
-    S.chernoviki.delete(kl);
-    if (!(await izmenit(z.id, (x) => x.put.push(zapis(vid, t)), VIDY[vid].toLowerCase()))) { S.chernoviki.set(kl, t); risuy(); }
-  };
-  return h('div', { class: 'dopisat' },
-    h('div', { class: 'vidy', role: 'group', 'aria-label': 'Что добавляем' }, Object.entries(VIDY).map(([k, t]) =>
-      h('button', { class: `v-${k}`, 'aria-pressed': String(vid === k), onclick: () => { S.chernoviki.set(klv, k); risuy(); } }, t))),
-    h('div', { class: 'vvod' }, h('span', { 'aria-hidden': 'true' }, '>'),
-      h('textarea', { 'data-fokus': kl, rows: 1, 'aria-label': 'Дописать в путь задачи', placeholder: 'Мысль, решение или новость по задаче', value: S.chernoviki.get(kl) || '',
-        oninput: (e) => { S.chernoviki.set(kl, e.target.value); vyrosti(e.target); }, onkeydown: ctrlEnter(otpravit) }),
-      h('button', { class: 'knopka glav', onclick: otpravit }, 'Добавить')));
+function menyuLyudey(u, z) {
+  menyu(u, lyudi().map(([k, l]) => ({ tekst: l.imya, vybrano: z.otvechaet.includes(k), delo: () => izmenit(z.id, (x) => {
+    x.otvechaet = x.otvechaet.includes(k) ? x.otvechaet.filter((y) => y !== k) : [...x.otvechaet, k];
+    x.put.push(zapis('izmenili', `Делает: ${x.otvechaet.map(imya).join(', ') || 'никто'}`));
+  }, 'кто делает') })), 'Кто делает');
 }
 
-function podzadachi(z) {
-  const kl = `${z.id}:pod`;
+function shagi(z) {
+  const vsego = z.podzadachi.length, sdelano = z.podzadachi.filter((p) => p.gotovo).length;
+  const kl = `${z.id}:shagi`, est = S.otkryto.has(kl), klp = `${z.id}:pod`;
   const dobavit = () => {
+    const t = (S.chernoviki.get(klp) || '').trim();
+    if (!t) return;
+    S.chernoviki.delete(klp);
+    izmenit(z.id, (x) => { x.podzadachi.push({ tekst: t, gotovo: false, data: null }); x.put.push(zapis('dobavili', `Новый шаг: ${t}`)); }, 'новый шаг');
+  };
+  const otmetit = (p, g) => izmenit(z.id, (x) => {
+    const y = x.podzadachi.find((q) => q.tekst === p.tekst);
+    if (!y) return;
+    y.gotovo = g; y.data = g ? segodnya() : null;
+    x.put.push(zapis(g ? 'sdelali' : 'izmenili', g ? p.tekst : `Снова открыто: ${p.tekst}`));
+  }, g ? 'шаг сделан' : 'шаг снова открыт');
+  return h('section', { class: 'shagi' },
+    h('button', { class: 'polosa', 'aria-expanded': String(est), onclick: () => razvernut(kl) },
+      h('span', { class: 'zag' }, 'Шаги'), h('span', { class: 'deleniya', 'aria-hidden': 'true' }, z.podzadachi.map((p, i) => h('i', { class: i < sdelano ? 'est' : '' }))),
+      h('span', { class: 'chislo' }, vsego ? `${sdelano} из ${vsego}` : 'добавить')),
+    est && h('div', {},
+      h('ul', { class: 'podz' }, z.podzadachi.map((p) => h('li', { class: p.gotovo ? 'gotova' : '' },
+        h('label', {}, h('input', { type: 'checkbox', checked: p.gotovo, onchange: (e) => otmetit(p, e.target.checked) }), h('span', {}, p.tekst)),
+        h('button', { class: 'ubrat', 'aria-label': `Убрать: ${p.tekst}`, onclick: () => izmenit(z.id, (x) => { x.podzadachi = x.podzadachi.filter((q) => q.tekst !== p.tekst); x.put.push(zapis('izmenili', `Убран шаг: ${p.tekst}`)); }, 'Шаг убран', { otmena: true }) }, znachok('zakryt'))))),
+      h('input', { class: 'novyy-shag', 'data-fokus': klp, placeholder: 'Новый шаг', 'aria-label': 'Новый шаг', value: S.chernoviki.get(klp) || '', oninput: (e) => S.chernoviki.set(klp, e.target.value), onkeydown: (e) => { if (e.key === 'Enter') dobavit(); } })));
+}
+
+const VIDY = { dobavili: 'дополнение', reshili: 'решение', sdelali: 'сделано', vopros: 'вопрос', zatyk: 'затык' };
+function dopisat(z) {
+  const kl = `${z.id}:novoe`, klv = `${z.id}:novoe-vid`, vid = S.chernoviki.get(klv) || 'dobavili';
+  const otpravit = async () => {
     const t = (S.chernoviki.get(kl) || '').trim();
     if (!t) return;
     S.chernoviki.delete(kl);
-    izmenit(z.id, (x) => { x.podzadachi.push({ tekst: t, gotovo: false, data: null }); x.put.push(zapis('dobavili', `Подзадача: ${t}`)); }, 'новая подзадача');
+    if (!(await izmenit(z.id, (x) => x.put.push(zapis(vid, t)), VIDY[vid]))) { S.chernoviki.set(kl, t); risuy(); }
   };
-  const gotovo = z.podzadachi.filter((p) => p.gotovo).length;
-  return h('section', { class: 'blok' },
-    h('h2', {}, 'Подзадачи', z.podzadachi.length > 0 && h('span', { class: 'chislo' }, `${gotovo} из ${z.podzadachi.length}`)),
-    h('ul', { class: 'podz' }, z.podzadachi.map((p) => h('li', { class: p.gotovo ? 'gotova' : '' },
-      h('label', {}, h('input', { type: 'checkbox', checked: p.gotovo, onchange: (e) => {
-        const g = e.target.checked;
-        izmenit(z.id, (x) => {
-          const y = x.podzadachi.find((q) => q.tekst === p.tekst);
-          if (!y) return;
-          y.gotovo = g; y.data = g ? segodnya() : null;
-          x.put.push(zapis(g ? 'sdelali' : 'izmenili', g ? p.tekst : `Снова открыто: ${p.tekst}`));
-        }, g ? 'подзадача сделана' : 'подзадача снова открыта');
-      } }), h('span', {}, p.tekst)),
-      p.data && h('time', {}, den(p.data)),
-      h('button', { class: 'ubrat', 'aria-label': `Убрать подзадачу: ${p.tekst}`, title: 'Убрать', onclick: () =>
-        izmenit(z.id, (x) => { x.podzadachi = x.podzadachi.filter((q) => q.tekst !== p.tekst); x.put.push(zapis('izmenili', `Подзадача убрана: ${p.tekst}`)); }, 'Подзадача убрана', { otmena: true }) }, znachok('zakryt'))))),
-    h('div', { class: 'novaya-pod' }, h('input', { 'data-fokus': kl, placeholder: 'Новая подзадача', 'aria-label': 'Новая подзадача', value: S.chernoviki.get(kl) || '',
-      oninput: (e) => S.chernoviki.set(kl, e.target.value), onkeydown: (e) => { if (e.key === 'Enter') dobavit(); } }),
-      h('button', { class: 'knopka', onclick: dobavit }, 'Добавить')));
+  return h('div', { class: `dopisat ${S.chernoviki.get(kl) ? 'pishem' : ''}` },
+    h('div', { class: 'vvod' }, h('span', { 'aria-hidden': 'true' }, '>'),
+      h('textarea', { 'data-fokus': kl, rows: 1, 'aria-label': 'Дописать в путь', placeholder: 'Дописать', value: S.chernoviki.get(kl) || '',
+        oninput: (e) => { S.chernoviki.set(kl, e.target.value); e.target.closest('.dopisat').classList.toggle('pishem', Boolean(e.target.value)); vyrosti(e.target); },
+        onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); otpravit(); } } })),
+    h('div', { class: 'vidy', role: 'group', 'aria-label': 'Что это' }, Object.entries(VIDY).map(([k, t]) => h('button', { class: `v-${k}`, 'aria-pressed': String(vid === k), onclick: () => { S.chernoviki.set(klv, k); risuy(); } }, t)),
+      h('button', { class: 'knopka glav', onclick: otpravit }, 'Добавить')));
+}
+function put(z) {
+  const kl = `${z.id}:put`, ves = S.otkryto.has(kl), pp = z.put.map((p, i) => ({ ...p, i })).reverse(), skolko = 4;
+  return h('section', { class: 'put' }, h('h2', { class: 'zag' }, 'Путь'), dopisat(z),
+    h('ol', {}, (ves ? pp : pp.slice(0, skolko)).map((p) => {
+      const est = p.podrobno || p.citata, klp = `${z.id}:p${p.i}`, otkryt = S.otkryto.has(klp);
+      return h('li', { class: `shag v-${p.vid} ${otkryt ? 'otkryt' : ''}` },
+        h(est ? 'button' : 'div', { class: 'shag-stroka', 'aria-expanded': est ? String(otkryt) : null, onclick: est ? () => razvernut(klp) : null },
+          h('time', { datetime: p.data }, den(p.data)), h('span', { class: 'shag-tekst' }, p.tekst), h('span', { class: 'shag-kto' }, imya(p.kto))),
+        otkryt && h('div', { class: 'shag-telo' }, p.podrobno && h('p', {}, p.podrobno), p.citata && h('blockquote', {}, p.citata)));
+    })),
+    pp.length > skolko && h('button', { class: 'eshche', onclick: () => razvernut(kl) }, ves ? 'Свернуть' : `Весь путь, ${pp.length}`));
 }
 
-export function panel(id) {
+const POLYA = { nazvanie: 'Задача', etap: 'Сейчас', zhdem: 'Ждём', zachem: 'Почему', rezultat: 'Хотим', vyvod: 'Решили' };
+function podrobno(z) {
+  const kl = `${z.id}:vse`, est = S.otkryto.has(kl), p = z.podrobno || {};
+  return h('section', { class: 'podrobno' }, h('button', { class: 'eshche', 'aria-expanded': String(est), onclick: () => razvernut(kl) }, est ? 'Свернуть' : 'Подробно'),
+    est && h('div', {},
+      h('dl', {}, Object.entries(POLYA).filter(([k]) => p[k]).map(([k, t]) => h('div', {}, h('dt', {}, t), h('dd', {}, p[k])))),
+      z.istochniki.length > 0 && h('ul', { class: 'istochniki' }, z.istochniki.map((i) => h('li', {}, /^https:\/\//.test(i.url) ? h('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, i.tekst) : i.tekst))),
+      z.srochnost_osnova === 'vyvod' && h('p', {}, 'Срочность оценила нейросеть.'),
+      h('p', {}, `Правка: ${imya(z.obnovil)}, ${new Date(z.obnovleno).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`),
+      h('div', { class: 'ryad' },
+        S.ya === 'matvey' && h('button', { class: 'tihaya', onclick: () => smenitPole(z.id, 'vidno', z.vidno === 'matvey' ? 'obshchee' : 'matvey') }, z.vidno === 'matvey' ? 'Показать Лёше' : 'Скрыть от Лёши'),
+        h('button', { class: 'tihaya', onclick: async () => { if (await podtverdit(`Удалить «${z.nazvanie}»?`, 'Удалить')) { ubrat(z.id); location.hash = `#/p/${z.proekt}`; } } }, 'Удалить'))));
+}
+
+export function zadacha(id) {
   const z = S.zadachi.get(id);
-  const zakryt = `#/${S.vid}`;
-  if (!z) return h('article', { class: 'panel' }, h('header', { class: 'p-verh' }, h('span', {}, 'Такой задачи нет'), h('a', { class: 'ikona', href: zakryt, 'aria-label': 'Закрыть' }, znachok('zakryt'))),
-    h('p', { class: 'pusto' }, 'Возможно, её удалили или переименовали.'));
+  if (!z) return h('p', { class: 'pusto' }, 'Такой задачи нет');
   uvidel(id);
-  const sprosit = async () => { const o = await sprositZhdem(z.zhdem); if (o) smenitStatus(id, 'zhdet', o); };
-  return h('article', { class: 'panel', 'data-prokrutka': `panel:${id}`, 'aria-label': z.nazvanie },
-    h('header', { class: 'p-verh' },
-      h('a', { class: 'ikona nazad', href: zakryt, 'aria-label': 'Назад' }, znachok('nazad')),
-      h('span', { class: 'kroshki' }, proekt(z.proekt), z.tema && h('span', {}, z.tema)),
-      z.vidno === 'matvey' && h('span', { class: 'zamok', title: 'Лёше эта задача не показывается' }, znachok('zamok'), 'только Матвей'),
-      h('a', { class: 'ikona', href: zakryt, 'aria-label': 'Закрыть' }, znachok('zakryt'))),
-    pole(z, 'nazvanie', { podpis: 'Название', tag: 'h1' }),
-    h('dl', { class: 'svoy' },
-      h('div', {}, h('dt', {}, 'Статус'), h('dd', {}, h('span', { class: `stat t-${z.status}` }, znachok(z.status)),
-        vybor(S.spr.statusy, z.status, (v) => (v === 'zhdet' ? sprosit() : smenitStatus(id, v)), 'Статус'))),
-      h('div', {}, h('dt', {}, 'Срочность'), h('dd', {}, vybor(S.spr.srochnost, z.srochnost, (v) => izmenit(id, (x) => { x.srochnost = v; x.srochnost_osnova = 'slova'; x.put.push(zapis('izmenili', `Срочность: ${srochImya(v)}`)); }, `Срочность: ${srochImya(v)}`), 'Срочность'),
-        z.srochnost_osnova === 'vyvod' && h('small', {}, 'оценка нейросети'))),
-      h('div', {}, h('dt', {}, 'Срок'), h('dd', {}, h('input', { type: 'date', value: z.srok || '', 'aria-label': 'Срок', onchange: (e) => { const v = e.target.value || null; if (v !== z.srok) smenitPole(id, 'srok', v, srokTekst(v)); } }), metkaSroka(z))),
-      h('div', {}, h('dt', {}, 'Кто делает'), h('dd', {}, ktoDelaet(z))),
-      h('div', {}, h('dt', {}, 'Кто поставил'), h('dd', {}, vybor(S.spr.lyudi, z.postavil, (v) => smenitPole(id, 'postavil', v, `Кто поставил: ${imya(v)}`), 'Кто поставил'), h('small', {}, den(z.sozdano, true))))),
-    z.zhdem && z.status !== 'gotovo' && h('section', { class: 'zhdem' }, h('h2', {}, `Ждём: ${imya(z.zhdem.kogo)}`), h('p', {}, z.zhdem.chego),
-      h('div', { class: 'ryad' }, h('button', { class: 'knopka glav', onclick: () => smenitStatus(id, 'v-rabote') }, 'Ответ есть, в работу'), h('button', { class: 'knopka', onclick: sprosit }, 'Поправить'))),
-    blok('Что сейчас', pole(z, 'etap', { podpis: 'Что сейчас', pusto: 'Не записано, на каком этапе задача.', posle: (t) => smenitPole(id, 'etap', t, t ? `Этап: ${t}` : 'Этап очищен') })),
-    blok('Почему поставили', pole(z, 'zachem', { podpis: 'Почему поставили', pusto: 'Причина в записях не названа.', primechanie: z.zachem_osnova === 'vyvod' && 'Это вывод нейросети по записям, человек его не подтверждал.',
-      posle: (t) => izmenit(id, (x) => { x.zachem = t; x.zachem_osnova = t ? 'zapisano' : 'neizvestno'; }, 'причина задачи') })),
-    blok('Что хотим получить', pole(z, 'rezultat', { podpis: 'Что хотим получить', pusto: 'Результат не описан.' })),
-    blok('К чему пришли', pole(z, 'vyvod', { podpis: 'К чему пришли', pusto: 'Вывода пока нет.', posle: (t) => smenitPole(id, 'vyvod', t, t ? `Вывод: ${t}` : 'Вывод очищен') })),
-    podzadachi(z),
-    blok('Путь задачи', put(z), dopisat(z)),
-    z.istochniki.length > 0 && blok('Откуда это известно', h('ul', { class: 'istochniki' }, z.istochniki.map((i) => h('li', {}, /^https:\/\//.test(i.url) ? h('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, i.tekst) : i.tekst)))),
-    h('footer', { class: 'p-niz' }, h('span', {}, `Последняя правка: ${imya(z.obnovil)}, ${new Date(z.obnovleno).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`),
-      h('button', { class: 'tihaya', onclick: async () => { if (await sprosit2(`Удалить задачу «${z.nazvanie}»?`, 'Из доски она пропадёт. В истории хранилища на GitHub останется.', 'Удалить')) { location.hash = zakryt; ubrat(id); } } }, 'Удалить задачу')));
-}
-
-// ——— Окна ———
-function okno(klass, sobrat) {
-  return new Promise((gotovo) => {
-    const d = h('dialog', { class: klass });
-    const zakryt = (v) => { gotovo(v); d.close(); d.remove(); };
-    d.addEventListener('cancel', (e) => { e.preventDefault(); zakryt(null); });
-    d.addEventListener('mousedown', (e) => { if (e.target === d) zakryt(null); });
-    d.append(sobrat(zakryt));
-    document.body.append(d);
-    d.showModal();
-  });
-}
-const sprosit2 = (zag, tekst, da) => okno('okno', (z) => h('div', { class: 'forma' }, h('h2', {}, zag), h('p', {}, tekst),
-  h('div', { class: 'ryad' }, h('button', { class: 'knopka opasno', onclick: () => z(true) }, da), h('button', { class: 'knopka', onclick: () => z(null) }, 'Отмена'))));
-
-export function sprositZhdem(bylo) {
-  return okno('okno', (z) => {
-    const kogo = vybor(Object.fromEntries(Object.entries(S.spr.lyudi).filter(([k]) => k !== 'ne-zapisano')), bylo?.kogo || (S.ya === 'matvey' ? 'lesha' : 'matvey'), () => {}, 'Кого ждём');
-    const chego = h('textarea', { rows: 2, required: true, value: bylo?.chego || '', placeholder: 'Например: выбрать вариант лендинга' });
-    return h('form', { class: 'forma', onsubmit: (e) => { e.preventDefault(); if (chego.value.trim()) z({ kogo: kogo.value, chego: chego.value.trim() }); } },
-      h('h2', {}, 'Кого и чего ждём'), h('label', {}, 'Кого', kogo), h('label', {}, 'Чего именно', chego),
-      h('div', { class: 'ryad' }, h('button', { class: 'knopka glav' }, 'Сохранить'), h('button', { class: 'knopka', type: 'button', onclick: () => z(null) }, 'Отмена')));
-  });
-}
-
-let otkrytaNovaya = false;
-export async function novayaZadacha() {
-  if (otkrytaNovaya) return;
-  otkrytaNovaya = true;
-  const z = await okno('okno shirokoe', (zakr) => {
-    const p = {
-      nazvanie: h('input', { required: true, maxlength: 110, placeholder: 'Например: сверить цены у ресторанов', autofocus: true }),
-      proekt: vybor(S.spr.proekty, S.filtr.proekt || Object.keys(S.spr.proekty)[0], () => {}, 'Проект'),
-      postavil: vybor(S.spr.lyudi, S.ya, () => {}, 'Кто поставил'),
-      srochnost: vybor(S.spr.srochnost, 'planovo', () => {}, 'Срочность'),
-      srok: h('input', { type: 'date' }),
-      zachem: h('textarea', { rows: 2, placeholder: 'Что случилось, из-за чего она появилась' }),
-      rezultat: h('textarea', { rows: 2, placeholder: 'По чему поймём, что готово' }),
-      pod: h('textarea', { rows: 2, placeholder: 'Каждая с новой строки' }),
-      moya: h('input', { type: 'checkbox' }),
-    };
-    const lyudi = Object.entries(S.spr.lyudi).filter(([k]) => k !== 'ne-zapisano').map(([k, l]) => [k, l, h('input', { type: 'checkbox', checked: k === S.ya })]);
-    const sobrat = (e) => {
-      e.preventDefault();
-      const nazvanie = p.nazvanie.value.trim();
-      if (!nazvanie) return;
-      const osnova = `${p.proekt.value}-${latinicey(nazvanie) || 'zadacha'}`;
-      let id = osnova;
-      for (let n = 2; S.zadachi.has(id); n++) id = `${osnova}-${n}`;
-      const zachem = p.zachem.value.trim();
-      zakr({
-        id, nazvanie, proekt: p.proekt.value, tema: '', status: 'ne-nachata', etap: '', srochnost: p.srochnost.value, srochnost_osnova: 'slova', srok: p.srok.value || null,
-        postavil: p.postavil.value, otvechaet: lyudi.filter(([, , c]) => c.checked).map(([k]) => k), zhdem: null, sozdano: segodnya(),
-        zachem, zachem_osnova: zachem ? 'zapisano' : 'neizvestno', rezultat: p.rezultat.value.trim(), vyvod: '',
-        podzadachi: [...new Set(p.pod.value.split('\n').map((t) => t.trim()).filter(Boolean))].map((tekst) => ({ tekst, gotovo: false, data: null })),
-        put: [{ data: segodnya(), kto: p.postavil.value, vid: 'postavili', tekst: zachem || nazvanie }], istochniki: [],
-        vidno: p.moya.checked ? 'matvey' : 'obshchee', obnovleno: new Date().toISOString(), obnovil: S.ya,
-      });
-    };
-    return h('form', { class: 'forma', onsubmit: sobrat, onkeydown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.requestSubmit(); } },
-      h('h2', {}, 'Новая задача'),
-      h('label', {}, 'Что сделать', p.nazvanie),
-      h('div', { class: 'troe' }, h('label', {}, 'Проект', p.proekt), h('label', {}, 'Срочность', p.srochnost), h('label', {}, 'Срок', p.srok)),
-      h('label', {}, 'Почему ставим', p.zachem), h('label', {}, 'Что хотим получить', p.rezultat), h('label', {}, 'Подзадачи', p.pod),
-      h('fieldset', {}, h('legend', {}, 'Кто делает'), lyudi.map(([, l, c]) => h('label', { class: 'galka' }, c, l.imya))),
-      h('label', {}, 'Кто поставил', p.postavil),
-      S.ya === 'matvey' && h('label', { class: 'galka' }, p.moya, 'Не показывать Лёше'),
-      h('div', { class: 'ryad' }, h('button', { class: 'knopka glav' }, 'Поставить задачу'), h('button', { class: 'knopka', type: 'button', onclick: () => zakr(null) }, 'Отмена')));
-  });
-  otkrytaNovaya = false;
-  if (z) { location.hash = `#/${S.vid}/${z.id}`; S.otkryta = z.id; await sozdat(z); }
+  const zhdem = z.zhdem && z.status !== 'gotovo';
+  const fakt = (t, ...chto) => h('div', {}, h('dt', {}, t), h('dd', {}, ...chto));
+  return h('article', { class: 'zadacha' },
+    h('a', { class: 'kroshka', href: `#/p/${z.proekt}` }, proekt(z.proekt), z.vidno === 'matvey' && h('span', { title: 'Лёше не показывается' }, znachok('zamok'))),
+    h('h1', {}, tekst(z, 'nazvanie', 'Задача')),
+    h('div', { class: 'fishki' },
+      h('button', { class: `fishka c-${cvet(z)}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menyuStatusa(e.currentTarget, z) }, znachok(z.status), zhdem ? `Ждёт ${kogo(z.zhdem.kogo)}` : statusImya(z.status)),
+      otkryta(z) && h('button', { class: `fishka ${z.srochnost === 'goryacho' ? 'c-gorit' : ''}`, 'aria-label': `Срочность: ${srochImya(z.srochnost)}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menyu(e.currentTarget, Object.entries(S.spr.srochnost).map(([k, t]) => ({ tekst: t, vybrano: z.srochnost === k,
+        delo: () => izmenit(id, (x) => { x.srochnost = k; x.srochnost_osnova = 'slova'; x.put.push(zapis('izmenili', `Срочность: ${t}`)); }, `срочность: ${t}`) })), 'Срочность') }, srochImya(z.srochnost)),
+      otkryta(z) && h('span', { class: 'so-srokom' }, h('button', { class: 'fishka', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menyuSroka(e.currentTarget, z) }, srok(z) || 'Без срока'),
+        h('input', { type: 'date', tabindex: '-1', 'aria-label': 'Срок', value: z.srok || '', onchange: (e) => { const v = e.target.value || null; if (v !== z.srok) smenitPole(id, 'srok', v, srokTekst(v)); } }))),
+    zhdem && h('section', { class: 'nuzhno' }, h('p', {}, h('span', {}, `Нужно от ${z.zhdem.kogo === S.ya ? 'тебя' : otKogo(z.zhdem.kogo)}`), z.zhdem.chego), h('button', { class: 'knopka glav', onclick: () => smenitStatus(id, 'v-rabote') }, 'Решено')),
+    h('dl', { class: 'fakty' },
+      !zhdem && otkryta(z) && fakt('Сейчас', tekst(z, 'etap', 'Сейчас')),
+      fakt('Почему', tekst(z, 'zachem', 'Почему', 'не записано'), z.zachem_osnova === 'vyvod' && h('small', { title: 'Причину вывела нейросеть, человек её не подтверждал' }, 'вывод нейросети')),
+      fakt('Хотим', tekst(z, 'rezultat', 'Хотим')),
+      fakt('Решили', tekst(z, 'vyvod', 'Решили', 'пока ничего')),
+      fakt('Поставил', `${imya(z.postavil)}, ${den(z.sozdano)}`),
+      fakt('Делает', h('button', { class: 'tekst', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menyuLyudey(e.currentTarget, z) }, z.otvechaet.map(imya).join(', ') || 'никто'))),
+    shagi(z), put(z), podrobno(z));
 }
