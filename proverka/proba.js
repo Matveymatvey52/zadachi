@@ -81,32 +81,38 @@ function hranilishche() {
   const pismo = async (p, g) => { const n = g.pisma.length; await p.click('.plashka button'); await zhdat(() => g.pisma.length > n, 'письмо на GitHub'); return g.pisma.at(-1); };
   // Вставить код так, как это сделает Матвей: адрес из инструкции, окно, поле.
   const vstavit = async (p, kto, kod) => { await p.evaluate((k) => { location.hash = `#/kod/${k}`; }, kto); await p.fill('dialog input', kod); await p.click('dialog button.glav'); };
-  const sKodom = async (g) => { const p = await stranica(g); await p.waitForSelector('.cifry'); await vstavit(p, 'matvey', KOD('matvey')); await p.waitForSelector('text=правки сохраняются сразу'); return p; };
+  const zakrytItog = async (p, t) => { await p.waitForSelector(`dialog h2:has-text("${t}")`); await p.click('dialog button >> nth=-1'); await p.waitForSelector('dialog', { state: 'detached' }); };
+  const sKodom = async (g) => { const p = await stranica(g); await p.waitForSelector('.cifry'); await vstavit(p, 'matvey', KOD('matvey')); await zakrytItog(p, 'Твой код сохранён'); return p; };
   const proby = {
     'код: чужой, только чтение, старый и мусор отклоняются понятно, верный подходит': async () => {
       const g = hranilishche(), p = await stranica(g); await p.waitForSelector('.cifry'); await p.click('.ya'); await p.click('.menyu >> text=Сохранять сразу');
       const gh = new URL(await p.getAttribute('dialog ol a', 'href')); assert.equal(gh.pathname, '/settings/personal-access-tokens/new'); assert.deepEqual([gh.searchParams.get('contents'), gh.searchParams.get('expires_in')], ['write', '366']); await p.waitForSelector(`dialog >> text=${OB} и ${LI}`);
-      for (const [k, t] of [['privet', 'Это не код'], [KOD('staryy'), 'GitHub не принял код'], [KOD('chuzhoy'), `У кода не отмечено ${OB}`], [KOD('lesha'), `У кода не отмечено ${LI}, только ${OB}`], [KOD('chitaet'), 'Код только читает']]) { await p.fill('dialog input', k); await p.click('dialog button.glav'); await p.waitForSelector(`dialog .oshibka:has-text("${t}")`); }
-      assert.equal(g.zapisey, 0); await p.fill('dialog input', ` ${KOD('matvey')} `); await p.click('dialog button.glav'); await p.waitForSelector('text=правки сохраняются сразу');
+      for (const [k, t] of [['privet', 'Это не код'], [KOD('staryy'), 'GitHub не принял код'], [KOD('chuzhoy'), `У кода не отмечено ${OB}`], [KOD('chitaet'), 'Код только читает']]) { await p.fill('dialog input', k); await p.click('dialog button.glav'); await p.waitForSelector(`dialog .oshibka:has-text("${t}")`); }
+      assert.equal(g.zapisey, 0); await p.fill('dialog input', ` ${KOD('matvey')} `); await p.click('dialog button.glav'); await zakrytItog(p, 'Твой код сохранён');
       const f = fs.readFileSync(path.join(g.koren, OB, 'kody/matvey.json'), 'utf8'); assert(!f.includes('github_pat') && JSON.parse(f).kod.length > 100);
     },
     'одна ссылка сразу впускает и открывает окно кода, даже в новом браузере': async () => {
-      const g = hranilishche(), p = await stranica(g, `${g.matvey}/kod/matvey`); await p.waitForSelector('dialog >> text=Твой код'); await p.fill('dialog input', KOD('matvey')); await p.click('dialog button.glav'); await p.waitForSelector('text=правки сохраняются сразу');
-      await p.goto(`${url}${g.matvey}/kod/lesha`); await p.waitForSelector('dialog >> text=Код для Лёши'); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await p.waitForSelector('text=он обновит ссылку Лёши'); assert(!p.url().includes('k='));
+      const g = hranilishche(), p = await stranica(g, `${g.matvey}/kod/matvey`); await p.waitForSelector('dialog >> text=Твой код'); await p.fill('dialog input', KOD('matvey')); await p.click('dialog button.glav'); await zakrytItog(p, 'Твой код сохранён');
+      await p.goto(`${url}${g.matvey}/kod/lesha`); await p.waitForSelector('dialog >> text=Код для Лёши'); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await zakrytItog(p, 'Код Лёши сохранён'); assert(!p.url().includes('k='));
       const q = await stranica(g, `${g.matvey}/z/${ID}`); await q.waitForSelector('.zadacha h1');
     },
     'ссылка с кодом для Лёши открывает окно в любом случае': async () => {
       const g = hranilishche(), L = `${g.matvey}/kod/lesha`, okno = 'dialog >> text=Код для Лёши', zakryt = async (x) => { await x.waitForSelector(okno); await x.click('dialog >> text=Отмена'); await x.waitForSelector('dialog', { state: 'detached' }); };
-      const p = await stranica(g, L); await p.waitForSelector('dialog >> text=Сначала твой код'); await p.fill('dialog input', KOD('matvey')); await p.click('dialog button.glav');
-      await p.waitForSelector(okno); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await p.waitForSelector('text=он обновит ссылку Лёши'); assert(fs.existsSync(path.join(g.koren, OB, 'kody/lesha.json')));
+      const p = await stranica(g, L); await p.waitForSelector(okno); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await zakrytItog(p, 'Код Лёши сохранён'); assert(fs.existsSync(path.join(g.koren, OB, 'kody/lesha.json')));
       const n = await p.context().newPage(); n.setDefaultTimeout(5000); await n.goto(url + L); await zakryt(n);
       let pusti; g.zhdi = new Promise((r) => { pusti = r; }); await n.waitForTimeout(300);
       await n.evaluate((h) => { document.dispatchEvent(new Event('visibilitychange')); location.hash = h; }, L); await n.waitForTimeout(200); g.zhdi = null; pusti(); await zakryt(n);
       g.snimok(); const d = await stranica(g, L); await zakryt(d);
     },
+    'код Лёши узнаётся в любом окне; после своего кода сайт сам зовёт к Лёшиному': async () => {
+      const g = hranilishche(), f = path.join(g.koren, OB, 'kody'), p = await stranica(g, `${g.matvey}/kod/matvey`); await p.waitForSelector('dialog >> text=Твой код'); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await zakrytItog(p, 'Код Лёши сохранён'); assert.deepEqual(fs.readdirSync(f), ['lesha.json']);
+      await p.click('.ya'); await p.click('.menyu >> text=Сохранять сразу'); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await p.waitForSelector(`dialog .oshibka:has-text("У кода не отмечено ${LI}, только ${OB}")`); await p.click('dialog >> text=Отмена');
+      const h = hranilishche(), q = await stranica(h); await q.waitForSelector('.cifry'); await vstavit(q, 'matvey', KOD('matvey')); await q.waitForSelector('dialog >> text=У Лёши кода ещё нет'); await q.click('dialog button.glav'); await q.waitForSelector('dialog >> text=Код для Лёши'); await q.fill('dialog input', KOD('matvey')); await q.click('dialog button.glav'); await q.waitForSelector('dialog >> text=Этот код открывает твои личные задачи'); await q.fill('dialog input', KOD('lesha')); await q.click('dialog button.glav'); await zakrytItog(q, 'Код Лёши сохранён');
+      const l = await (h.snimok(), stranica(h, h.lesha)); await otkryt(l); await punkt(l, STATUS, 'В работе'); await zhdat(() => h.chitat(ID).status === 'v-rabote', 'Лёша сохраняет сразу');
+    },
     'Лёша открыл ссылку раньше своего кода: правка ждёт и сохраняется сама, когда код появился': async () => {
       const g = hranilishche(), l = await stranica(g, g.lesha); await otkryt(l); await punkt(l, STATUS, 'В работе'); await l.waitForSelector('.plashka >> text=Отправить'); assert.equal(g.chitat(ID).status, 'ne-nachata');
-      const m = await sKodom(g); await vstavit(m, 'lesha', KOD('lesha')); await m.waitForSelector('text=он обновит ссылку Лёши'); g.snimok(); await pokazatSnova(l);
+      const m = await sKodom(g); await vstavit(m, 'lesha', KOD('lesha')); await zakrytItog(m, 'Код Лёши сохранён'); g.snimok(); await pokazatSnova(l);
       await zhdat(() => g.chitat(ID).status === 'v-rabote', 'правка Лёши дошла'); assert.equal(g.chitat(ID).put.at(-1).kto, 'lesha'); await zhdat(async () => !(await l.locator('.plashka button').count()), 'плашка ушла');
     },
     'ссылку можно вставить в поле, испорченный адрес понимается': async () => {
@@ -123,7 +129,7 @@ function hranilishche() {
     },
     'Лёша: код вставляет Матвей, личное не открывается, правки идут сразу в обе стороны': async () => {
       const g = hranilishche(), m = await sKodom(g); await vstavit(m, 'lesha', KOD('matvey')); await m.waitForSelector('dialog .oshibka:has-text("открывает твои личные задачи")'); assert(!fs.existsSync(path.join(g.koren, OB, 'kody/lesha.json')));
-      await m.fill('dialog input', KOD('lesha')); await m.click('dialog button.glav'); await m.waitForSelector('text=он обновит ссылку Лёши'); g.snimok();
+      await m.fill('dialog input', KOD('lesha')); await m.click('dialog button.glav'); await zakrytItog(m, 'Код Лёши сохранён'); g.snimok();
       const l = await stranica(g, g.lesha); await otkryt(l); assert.equal(await l.innerText('.ya'), 'Л'); await l.fill('.vvod textarea', 'Лёша написал'); await l.keyboard.press('Enter'); await zhdat(() => g.chitat(ID).put.at(-1).tekst === 'Лёша написал', 'запись Лёши'); assert.equal(g.chitat(ID).put.at(-1).kto, 'lesha');
       const d = JSON.parse(await l.evaluate(() => localStorage.getItem('zadachi.snimok'))); assert(d.zadachi.every((z) => z.vidno === 'obshchee')); assert(!d.spravochnik.proekty['na-zakaz']); assert.equal(await l.evaluate(() => localStorage.getItem('zadachi.kod')), KOD('lesha'));
       await otkryt(m); await pokazatSnova(m); await m.waitForSelector('.shag >> text=Лёша написал'); await l.click('.ya'); assert.equal(await l.locator('.menyu >> text=/Код|Сохранять/').count(), 0);

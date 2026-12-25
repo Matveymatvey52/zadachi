@@ -1,11 +1,11 @@
 // Каркас: вход, шапка, маршруты.
-import { h, znachok, davno, mnozh } from './pomoshch.js?v=17cc2155';
-import * as sklad from './sklad.js?v=17cc2155';
-import * as pravki from './pravki.js?v=17cc2155';
-import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=17cc2155';
-import { glavnaya, odinProekt } from './vidy.js?v=17cc2155';
-import { zadacha, podrosti } from './zadacha.js?v=17cc2155';
-import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=17cc2155';
+import { h, znachok, davno, mnozh } from './pomoshch.js?v=8ef2cf18';
+import * as sklad from './sklad.js?v=8ef2cf18';
+import * as pravki from './pravki.js?v=8ef2cf18';
+import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=8ef2cf18';
+import { glavnaya, odinProekt } from './vidy.js?v=8ef2cf18';
+import { zadacha, podrosti } from './zadacha.js?v=8ef2cf18';
+import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=8ef2cf18';
 
 const koren = document.getElementById('koren');
 const LYUDI = { matvey: 'Матвей', lesha: 'Лёша' };
@@ -40,7 +40,7 @@ const shapka = h('header', { class: 'shapka' }, h('div', { class: 'levo' }, stre
     h('button', { 'aria-label': 'Новая задача', title: 'Новая задача  N', onclick: () => novayaZadacha() }, znachok('plyus')),
     h('button', { class: 'ya', 'aria-label': 'Настройки', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menyu(e.currentTarget, [
       ...Object.entries(LYUDI).map(([k, t]) => ({ tekst: t, vybrano: S.ya === k, delo: () => { S.ya = k; zapomnit('ya'); risuy(); } })),
-      { tekst: tema() === 'svetlaya' ? 'Тёмная тема' : 'Светлая тема', delo: smenitTemu }, !sklad.probnyy && { tekst: 'Обновить', delo: () => obnovit(true) }, S.ya === 'matvey' && sklad.chya() === 'matvey' && !sklad.probnyy && { tekst: sklad.zhivoy() ? 'Код для Лёши' : 'Сохранять сразу', delo: () => vstavitKod(sklad.zhivoy() ? 'lesha' : 'matvey') }, pravki.zhdut() && { tekst: `Отправить снова: ${pravki.zhdut()}`, delo: () => otpravit(true) }], 'Настройки') })));
+      { tekst: tema() === 'svetlaya' ? 'Тёмная тема' : 'Светлая тема', delo: smenitTemu }, !sklad.probnyy && { tekst: 'Обновить', delo: () => obnovit(true) }, ...(sklad.chya() === 'matvey' && !sklad.probnyy ? [!sklad.zhivoy() && { tekst: 'Сохранять сразу', delo: () => vstavitKod('matvey') }, { tekst: 'Код для Лёши', delo: () => vstavitKod('lesha') }] : []), pravki.zhdut() && { tekst: `Отправить снова: ${pravki.zhdut()}`, delo: () => otpravit(true) }], 'Настройки') })));
 
 // ——— Правки, которые ещё не в хранилище ———
 const plashka = h('div', { class: 'plashka' });

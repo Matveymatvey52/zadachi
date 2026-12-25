@@ -1,7 +1,7 @@
 // Вход — личная ссылка: …/zadachi/#k=имя.секрет. Часть после решётки браузер на сервер не отправляет.
 // Ссылка открывает зашифрованный снимок задач рядом со страницей. В снимке может лежать код GitHub, тоже зашифрованный:
 // с ним доска читает и сохраняет задачи прямо в хранилище. Нет кода — задачи видны по снимку, правки уходят письмом.
-import { nalozhit } from './raznica.js?v=17cc2155';
+import { nalozhit } from './raznica.js?v=8ef2cf18';
 
 const KLYUCH = 'zadachi.ssylka', KESH = 'zadachi.snimok', KOD = 'zadachi.kod';
 const API = 'https://api.github.com', VLADELEC = 'Matveymatvey52', VETKA = 'main';
@@ -237,30 +237,32 @@ export async function zapisat(o) {
 // Вставили код GitHub. Проверяем, шифруем для ссылки этого человека и кладём в хранилище. Открытым текстом код никуда не уходит.
 // Такой код не нужно создавать заново: его правят на GitHub.
 const chinimo = (t) => Object.assign(new Oshibka('dostup', t), { pochinit: true });
-const chtoOtkryvaet = async (k, krome) => {
-  const est = await Promise.all([OBSHCHIE, LICHNYE].filter((r) => r !== krome).map((r) => zapros(put(r, 'spravochnik.json'), { k }).then(() => r, () => null)));
-  return est.some(Boolean) ? `, только ${est.filter(Boolean).join(', ')}` : '';
+const otkryvaet = async (k, r) => {
+  try { await zapros(put(r, 'spravochnik.json'), { k }); return true; } catch (e) {
+    if (e.kod === 'net') return false;
+    if (e.kod === 'dostup') throw chinimo('Коду не хватает права Contents: Read and write');
+    throw e.kod === 'kod' ? new Oshibka('kod', 'GitHub не принял код. Скопируй его целиком') : e;
+  }
 };
+const fayl = (kto, k) => zapros(put(OBSHCHIE, `kody/${kto}.json`), { k }).catch((e) => { if (e.kod === 'net') return null; throw e; });
+export const estKod = async (kto) => Boolean(await fayl(kto, kod));
+// Чей код, видно по нему самому: открывает только общие задачи — это код Лёши, в какое бы окно его ни вставили. Возвращает, кому записан.
 export async function podklyuchit(kto, k) {
   if (!/^github_pat_\w{20,}$/.test(k)) throw new Oshibka('kod', 'Это не код. Он начинается с github_pat_');
-  for (const r of hranilishcha(kto)) {
-    try { await zapros(put(r, 'spravochnik.json'), { k }); } catch (e) {
-      if (e.kod === 'kod') throw new Oshibka('kod', 'GitHub не принял код. Скопируй его целиком');
-      if (e.kod === 'dostup') throw chinimo('Коду не хватает права Contents: Read and write');
-      if (e.kod === 'net') throw chinimo(`У кода не отмечено ${r}${await chtoOtkryvaet(k, r)}`);
-      throw e;
-    }
-  }
-  if (kto !== 'matvey') {
-    const lishniy = await zapros(put(LICHNYE, 'spravochnik.json'), { k }).catch((e) => { if (e.kod === 'net' || e.kod === 'dostup') return null; throw e; });
-    if (lishniy) throw chinimo(`Этот код открывает твои личные задачи. Оставь только ${OBSHCHIE}`);
+  const obshchie = await otkryvaet(k, OBSHCHIE), lichnye = await otkryvaet(k, LICHNYE);
+  if (!obshchie) throw chinimo(`У кода не отмечено ${OBSHCHIE}${lichnye ? `, только ${LICHNYE}` : ''}`);
+  if (kto !== 'matvey' && lichnye) throw chinimo(`Этот код открывает твои личные задачи. Оставь только ${OBSHCHIE}`);
+  if (kto === 'matvey' && !lichnye) {
+    if (!estSsylka('lesha') || await fayl('lesha', k)) throw chinimo(`У кода не отмечено ${LICHNYE}, только ${OBSHCHIE}`);
+    kto = 'lesha';
   }
   const f = put(OBSHCHIE, `kody/${kto}.json`), shifr = b64url(await zashifrovat(k, izB64(otkrytye[kto]), `zadachi-kod:${kto}`));
-  const byl = await zapros(f, { k }).catch((e) => { if (e.kod === 'net') return null; throw e; });
+  const byl = await fayl(kto, k);
   try {
     await zapros(f, { metod: 'PUT', k, telo: { message: `Код для ссылки: ${IMENA[kto]}`, branch: VETKA, content: b64(izTeksta(JSON.stringify({ kod: shifr }) + '\n')), sha: byl?.d.sha } });
   } catch (e) { throw e.kod === 'dostup' ? chinimo('Код только читает. Поставь Contents: Read and write') : e; }
   if (kto === chya()) { kod = k; plohoy = null; pamyat.set(KOD, k); golovy.clear(); etagi.clear(); }
+  return kto;
 }
 
 // Правки одним куском текста: коротко, чтобы влезли в адрес.

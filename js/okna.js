@@ -1,7 +1,7 @@
 // Всплывающие меню и окна.
-import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js?v=17cc2155';
-import * as sklad from './sklad.js?v=17cc2155';
-import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit, ubrat } from './sostoyanie.js?v=17cc2155';
+import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js?v=8ef2cf18';
+import * as sklad from './sklad.js?v=8ef2cf18';
+import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit, ubrat } from './sostoyanie.js?v=8ef2cf18';
 
 export const znakZadachi = (z) => h('span', { class: `stat c-${cvet(z)}` }, znachok(z.status));
 
@@ -67,29 +67,31 @@ export const sprositZhdem = (bylo) => okno('', (z) => {
 });
 
 // Код GitHub вставляют один раз на человека. Дальше он работает по личной ссылке сам.
-export async function vstavitKod(kto, zagolovok) {
+export async function vstavitKod(kto) {
   if (document.querySelector('dialog[open]')) return;
   if (sklad.chya() !== 'matvey') { skazat('Код вставляет Матвей'); return; }
-  // Код другого человека записывают своим: нет своего — сначала просим его.
-  if (kto !== 'matvey' && !sklad.zhivoy() && !(await vstavitKod('matvey', 'Сначала твой код'))) return;
   if (!sklad.estSsylka(kto)) { skazat('Для этого человека ещё нет ссылки'); return; }
   const gh = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: `Doska ${kto} ${new Date().toLocaleString('sv').slice(5, 16)}`, description: 'matveymatvey52.github.io/zadachi', target_name: 'Matveymatvey52', expires_in: '366', contents: 'write' })}`;
-  const ok = await okno('', (z) => {
+  const komu = await okno('', (z) => {
     const pole = h('input', { type: 'password', required: true, autocomplete: 'off', placeholder: 'github_pat_…', 'aria-label': 'Код' }), beda = h('p', { class: 'oshibka', role: 'alert' }), knopka = h('button', { class: 'knopka glav' }, 'Сохранить');
     return h('form', { class: 'forma', onsubmit: async (e) => {
       e.preventDefault(); knopka.disabled = true; beda.textContent = '';
-      try { await sklad.podklyuchit(kto, pole.value.trim()); z(true); } catch (x) { beda.replaceChildren(x.kod ? x.message : 'Не получилось сохранить', ...(x.pochinit ? ['. Новый код не нужен: ', h('a', { href: 'https://github.com/settings/personal-access-tokens', target: '_blank', rel: 'noopener noreferrer' }, 'открой этот на GitHub'), ', поправь и снова нажми «Сохранить»'] : [])); if (!x.kod) console.error(x); knopka.disabled = false; }
+      try { z(await sklad.podklyuchit(kto, pole.value.trim())); } catch (x) { beda.replaceChildren(x.kod ? x.message : 'Не получилось сохранить', ...(x.pochinit ? ['. Новый код не нужен: ', h('a', { href: 'https://github.com/settings/personal-access-tokens', target: '_blank', rel: 'noopener noreferrer' }, 'открой этот на GitHub'), ', поправь и снова нажми «Сохранить»'] : [])); if (!x.kod) console.error(x); knopka.disabled = false; }
     } },
-    h('h2', {}, zagolovok || (kto === 'matvey' ? 'Твой код' : 'Код для Лёши')),
+    h('h2', {}, kto === 'matvey' ? 'Твой код' : 'Код для Лёши'),
     h('ol', { class: 'shagi-koda' },
       h('li', {}, h('a', { href: gh, target: '_blank', rel: 'noopener noreferrer' }, 'Открой GitHub')),
       h('li', {}, 'Only select repositories → ', sklad.hranilishcha(kto).flatMap((r, i) => [i ? ' и ' : '', h('b', {}, r)])),
       h('li', {}, 'Generate token, скопируй код')),
     pole, beda, h('div', { class: 'ryad' }, knopka, h('button', { class: 'knopka', type: 'button', onclick: () => z(null) }, 'Отмена')));
   });
-  if (!ok) return false;
-  if (kto === 'matvey') { skazat('Готово: правки сохраняются сразу'); obnovit(true); } else skazat('Готово. Напиши Claude, он обновит ссылку Лёши');
-  return true;
+  if (!komu) return;
+  // Итог показываем окном: строчку внизу легко принять за код другого человека.
+  const itog = (zag, tekst, ...knopki) => okno('', (z) => h('div', { class: 'forma' }, h('h2', {}, zag), h('p', {}, tekst), h('div', { class: 'ryad' }, knopki.map(([t, v, kl]) => h('button', { class: `knopka ${kl || ''}`, onclick: () => z(v) }, t)))));
+  if (komu !== 'matvey') { await itog('Код Лёши сохранён', 'Напиши Claude «готово», и у Лёши включится сохранение.', ['Понятно', null, 'glav']); return; }
+  obnovit(true);
+  if (await sklad.estKod('lesha').catch(() => true)) await itog('Твой код сохранён', 'Правки сохраняются сразу.', ['Понятно', null, 'glav']);
+  else if (await itog('Твой код сохранён', 'Правки сохраняются сразу. У Лёши кода ещё нет.', ['Код для Лёши', true, 'glav'], ['Потом', null])) await vstavitKod('lesha');
 }
 
 export async function novayaZadacha(nachalo = '') {
