@@ -1,11 +1,11 @@
 // Каркас: вход, шапка, маршруты.
-import { h, znachok, davno, mnozh } from './pomoshch.js?v=cde64ddb';
-import * as sklad from './sklad.js?v=cde64ddb';
-import * as pravki from './pravki.js?v=cde64ddb';
-import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=cde64ddb';
-import { glavnaya, odinProekt } from './vidy.js?v=cde64ddb';
-import { zadacha, podrosti } from './zadacha.js?v=cde64ddb';
-import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=cde64ddb';
+import { h, znachok, davno, mnozh } from './pomoshch.js?v=5f9b4aee';
+import * as sklad from './sklad.js?v=5f9b4aee';
+import * as pravki from './pravki.js?v=5f9b4aee';
+import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=5f9b4aee';
+import { glavnaya, odinProekt } from './vidy.js?v=5f9b4aee';
+import { zadacha, podrosti } from './zadacha.js?v=5f9b4aee';
+import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=5f9b4aee';
 
 const koren = document.getElementById('koren');
 const LYUDI = { matvey: 'Матвей', lesha: 'Лёша' };
@@ -75,10 +75,14 @@ function vhod() {
 let zhdyotKod = null; // открыли адрес #/kod/имя: покажем окно, как только доска загрузится
 const mesto = h('main', { id: 'mesto', tabindex: '-1' }), soobshcheniya = h('div', { class: 'soobshcheniya', role: 'status' });
 const VID = { glavnaya, proekt: () => odinProekt(S.ekran.id), zadacha: () => zadacha(S.ekran.id) };
+function oknoKoda() {
+  if (!zhdyotKod || !S.spr || !mesto.isConnected || S.svyaz.vid !== 'ok' || sklad.probnyy) return;
+  const k = zhdyotKod; zhdyotKod = null; vstavitKod(k);
+}
 function narisovat(chto) {
   if (!sklad.est() || S.svyaz.vid === 'ssylka') { koren.replaceChildren(vhod()); return; }
   svyaz();
-  if (chto === 'svyaz') return;
+  if (chto === 'svyaz') { oknoKoda(); return; }
   if (!S.spr) {
     koren.replaceChildren(h('main', { class: 'vhod' }, h('h1', {}, znachok('znak', idyot() ? 'krutitsya' : ''), 'Задачи'), !idyot() && h('p', {}, S.svyaz.tekst), !idyot() && h('button', { class: 'knopka glav', onclick: () => obnovit(true) }, 'Ещё раз')));
     return;
@@ -93,7 +97,7 @@ function narisovat(chto) {
   podrosti(mesto);
   if (scrollY !== y) scrollTo(0, y);
   if (fokus) { const e = document.querySelector(`[data-fokus="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (vydelenie[0] != null) e.setSelectionRange(...vydelenie); } }
-  if (zhdyotKod && S.svyaz.vid === 'ok' && !sklad.probnyy) { const k = zhdyotKod; zhdyotKod = null; vstavitKod(k); }
+  oknoKoda();
 }
 naRisovanie(narisovat);
 naSoobshchenie((t, k) => {

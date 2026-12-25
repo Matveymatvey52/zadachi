@@ -31,6 +31,7 @@ function hranilishche() {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, Authorization, If-None-Match, Content-Type', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'ETag, x-ratelimit-remaining' };
     const dat = (status, d, z = {}) => r.fulfill({ status, headers: { ...cors, 'content-type': 'application/json', ...z }, body: d === undefined ? '' : JSON.stringify(d) });
     if (g.sboy) return r.abort();
+    if (g.zhdi) await g.zhdi;
     if (m === 'OPTIONS') return dat(204);
     const kod = (q.headers().authorization || '').replace('Bearer ', ''), prava = KODY[kod]; if (!prava || g.neprinyato.has(kod)) return dat(401, { message: 'Bad credentials' });
     const sha = (h) => `${h}-${g.n[h]}`;
@@ -72,7 +73,8 @@ function hranilishche() {
   const ID = fs.readdirSync(obshchie).map((f) => f.slice(0, -5)).find((i) => { const z = JSON.parse(fs.readFileSync(`${obshchie}/${i}.json`)); return z.status === 'ne-nachata' && z.podzadachi.some((p) => !p.gotovo); });
   const otkryt = async (p, id = ID) => { await p.waitForSelector('.cifry'); await p.evaluate((i) => { location.hash = `#/z/${i}`; }, id); await p.waitForSelector('.zadacha h1'); };
   const zhdat = async (f, chto) => { for (let i = 0; i < 100; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('не дождались: ' + chto); };
-  const punkt = async (p, knopka, t) => { await p.click(knopka); await p.click(`.menyu button:has-text("${t}")`); };
+  // Обновление доски закрывает открытое меню: тогда нажимаем ещё раз, как человек.
+  const punkt = async (p, knopka, t) => { for (let i = 0; ; i++) { await p.click(knopka); try { await p.click(`.menyu button:has-text("${t}")`, { timeout: 1200 }); return; } catch (e) { if (i > 2) throw e; } } };
   const STATUS = '.fishka >> nth=0', SROCH = '.fishka >> nth=1', SROK = '.fishka >> nth=2';
   // Доска пропускает просьбу обновиться, если ещё читает прошлое, поэтому просим несколько раз.
   const pokazatSnova = (p) => p.evaluate(() => { for (const ms of [0, 250, 700, 1500]) setTimeout(() => document.dispatchEvent(new Event('visibilitychange')), ms); });
@@ -92,6 +94,15 @@ function hranilishche() {
       const g = hranilishche(), p = await stranica(g, `${g.matvey}/kod/matvey`); await p.waitForSelector('dialog >> text=Твой код'); await p.fill('dialog input', KOD('matvey')); await p.click('dialog button.glav'); await p.waitForSelector('text=правки сохраняются сразу');
       await p.goto(`${url}${g.matvey}/kod/lesha`); await p.waitForSelector('dialog >> text=Код для Лёши'); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await p.waitForSelector('text=он обновит ссылку Лёши'); assert(!p.url().includes('k='));
       const q = await stranica(g, `${g.matvey}/z/${ID}`); await q.waitForSelector('.zadacha h1');
+    },
+    'ссылка с кодом для Лёши открывает окно в любом случае': async () => {
+      const g = hranilishche(), L = `${g.matvey}/kod/lesha`, okno = 'dialog >> text=Код для Лёши', zakryt = async (x) => { await x.waitForSelector(okno); await x.click('dialog >> text=Отмена'); await x.waitForSelector('dialog', { state: 'detached' }); };
+      const p = await stranica(g, L); await p.waitForSelector('dialog >> text=Сначала твой код'); await p.fill('dialog input', KOD('matvey')); await p.click('dialog button.glav');
+      await p.waitForSelector(okno); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await p.waitForSelector('text=он обновит ссылку Лёши'); assert(fs.existsSync(path.join(g.koren, OB, 'kody/lesha.json')));
+      const n = await p.context().newPage(); n.setDefaultTimeout(5000); await n.goto(url + L); await zakryt(n);
+      let pusti; g.zhdi = new Promise((r) => { pusti = r; }); await n.waitForTimeout(300);
+      await n.evaluate((h) => { document.dispatchEvent(new Event('visibilitychange')); location.hash = h; }, L); await n.waitForTimeout(200); g.zhdi = null; pusti(); await zakryt(n);
+      g.snimok(); const d = await stranica(g, L); await zakryt(d);
     },
     'ссылку можно вставить в поле, испорченный адрес понимается': async () => {
       const g = hranilishche(), p = await stranica(g, ''), pole = '.vhod input', ok = '.vhod button';

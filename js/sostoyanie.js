@@ -1,8 +1,8 @@
 // Состояние доски и действия над задачами.
-import * as sklad from './sklad.js?v=cde64ddb';
-import * as pravki from './pravki.js?v=cde64ddb';
-import { nalozhit, raznica } from './raznica.js?v=cde64ddb';
-import { segodnya, cherez, norm, den, korotko } from './pomoshch.js?v=cde64ddb';
+import * as sklad from './sklad.js?v=5f9b4aee';
+import * as pravki from './pravki.js?v=5f9b4aee';
+import { nalozhit, raznica } from './raznica.js?v=5f9b4aee';
+import { segodnya, cherez, norm, den, korotko } from './pomoshch.js?v=5f9b4aee';
 
 const { pamyat } = sklad;
 const izPamyati = (k, inache) => { try { return JSON.parse(pamyat.get(`zadachi.${k}`)) ?? inache; } catch { return inache; } };

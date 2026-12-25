@@ -1,7 +1,7 @@
 // Вход — личная ссылка: …/zadachi/#k=имя.секрет. Часть после решётки браузер на сервер не отправляет.
 // Ссылка открывает зашифрованный снимок задач рядом со страницей. В снимке может лежать код GitHub, тоже зашифрованный:
 // с ним доска читает и сохраняет задачи прямо в хранилище. Нет кода — задачи видны по снимку, правки уходят письмом.
-import { nalozhit } from './raznica.js?v=cde64ddb';
+import { nalozhit } from './raznica.js?v=5f9b4aee';
 
 const KLYUCH = 'zadachi.ssylka', KESH = 'zadachi.snimok', KOD = 'zadachi.kod';
 const API = 'https://api.github.com', VLADELEC = 'Matveymatvey52', VETKA = 'main';
