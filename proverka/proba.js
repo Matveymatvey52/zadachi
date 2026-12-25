@@ -30,7 +30,7 @@ function hranilishche() {
     const q = r.request(), u = new URL(q.url()), m = q.method();
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, Authorization, If-None-Match, Content-Type', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'ETag, x-ratelimit-remaining' };
     const dat = (status, d, z = {}) => r.fulfill({ status, headers: { ...cors, 'content-type': 'application/json', ...z }, body: d === undefined ? '' : JSON.stringify(d) });
-    if (g.sboy) return r.abort();
+    if (g.sboy || g.bezGithub) return r.abort();
     if (g.zhdi) await g.zhdi;
     if (m === 'OPTIONS') return dat(204);
     const kod = (q.headers().authorization || '').replace('Bearer ', ''), prava = KODY[kod]; if (!prava || g.neprinyato.has(kod)) return dat(401, { message: 'Bad credentials' });
@@ -215,6 +215,10 @@ function hranilishche() {
       const z = g.chitat(ID); await p.click(`.pr-imya[href="#/p/${z.proekt}"]`); await p.waitForSelector('.odin-proekt h1'); await punkt(p, `.stroka:has(a[href="#/z/${ID}"]) .smenit`, 'В работе'); await p.waitForSelector('.plashka >> text=1 правка');
       await p.keyboard.press('/'); await p.keyboard.type(z.nazvanie.slice(0, 14)); await p.waitForSelector(`.poisk li:has-text("${z.nazvanie}")`); await p.keyboard.press('Enter'); await p.waitForSelector(`.zadacha h1:has-text("${z.nazvanie}")`);
       await p.keyboard.press('Escape'); await p.waitForSelector('.odin-proekt'); await p.keyboard.press('Escape'); await p.waitForSelector('.cifry');
+    },
+    'новый браузер, GitHub не отвечает: доска видна, потом оживает': async () => {
+      const g = hranilishche(); await sKodom(g); g.snimok(); g.bezGithub = true; const p = await stranica(g); await p.waitForSelector('.cifry'); await p.waitForSelector('text=Показываю сохранённое');
+      g.bezGithub = false; await pokazatSnova(p); await zhdat(async () => !(await p.locator('text=Показываю сохранённое').count()), 'связь вернулась');
     },
     'нет сети: видно сохранённое': async () => {
       const g = hranilishche(), p = await stranica(g); await p.waitForSelector('.cifry'); g.sboy = true; await p.reload(); await p.waitForSelector('text=Нет связи. Показываю сохранённое'); assert(await p.locator('.cifry').count());

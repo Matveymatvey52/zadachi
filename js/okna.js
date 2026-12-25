@@ -1,7 +1,7 @@
 // Всплывающие меню и окна.
-import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js?v=5f9b4aee';
-import * as sklad from './sklad.js?v=5f9b4aee';
-import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit } from './sostoyanie.js?v=5f9b4aee';
+import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js?v=b4674a73';
+import * as sklad from './sklad.js?v=b4674a73';
+import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit } from './sostoyanie.js?v=b4674a73';
 
 export const znakZadachi = (z) => h('span', { class: `stat c-${cvet(z)}` }, znachok(z.status));
 

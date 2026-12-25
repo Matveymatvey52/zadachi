@@ -1,11 +1,11 @@
 // Каркас: вход, шапка, маршруты.
-import { h, znachok, davno, mnozh } from './pomoshch.js?v=5f9b4aee';
-import * as sklad from './sklad.js?v=5f9b4aee';
-import * as pravki from './pravki.js?v=5f9b4aee';
-import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=5f9b4aee';
-import { glavnaya, odinProekt } from './vidy.js?v=5f9b4aee';
-import { zadacha, podrosti } from './zadacha.js?v=5f9b4aee';
-import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=5f9b4aee';
+import { h, znachok, davno, mnozh } from './pomoshch.js?v=b4674a73';
+import * as sklad from './sklad.js?v=b4674a73';
+import * as pravki from './pravki.js?v=b4674a73';
+import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=b4674a73';
+import { glavnaya, odinProekt } from './vidy.js?v=b4674a73';
+import { zadacha, podrosti } from './zadacha.js?v=b4674a73';
+import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=b4674a73';
 
 const koren = document.getElementById('koren');
 const LYUDI = { matvey: 'Матвей', lesha: 'Лёша' };

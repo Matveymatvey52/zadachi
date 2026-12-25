@@ -1,6 +1,6 @@
 // Очередь правок: живут в этом браузере, пока не попадут в хранилище.
-import { pamyat, probnyy, upakovat } from './sklad.js?v=5f9b4aee';
-import { nalozhit } from './raznica.js?v=5f9b4aee';
+import { pamyat, probnyy, upakovat } from './sklad.js?v=b4674a73';
+import { nalozhit } from './raznica.js?v=b4674a73';
 
 const GDE = 'zadachi.pravki', KUDA = 'https://github.com/Matveymatvey52/zadachi-dannye/issues/new';
 let spisok = [], pishetsya = null;

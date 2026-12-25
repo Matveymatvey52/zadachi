@@ -1,8 +1,8 @@
 // Состояние доски и действия над задачами.
-import * as sklad from './sklad.js?v=5f9b4aee';
-import * as pravki from './pravki.js?v=5f9b4aee';
-import { nalozhit, raznica } from './raznica.js?v=5f9b4aee';
-import { segodnya, cherez, norm, den, korotko } from './pomoshch.js?v=5f9b4aee';
+import * as sklad from './sklad.js?v=b4674a73';
+import * as pravki from './pravki.js?v=b4674a73';
+import { nalozhit, raznica } from './raznica.js?v=b4674a73';
+import { segodnya, cherez, norm, den, korotko } from './pomoshch.js?v=b4674a73';
 
 const { pamyat } = sklad;
 const izPamyati = (k, inache) => { try { return JSON.parse(pamyat.get(`zadachi.${k}`)) ?? inache; } catch { return inache; } };
@@ -87,7 +87,10 @@ export async function obnovit(vsyo = false) {
   } catch (e) {
     S.svyaz = { vid: e.kod || 'sboy', tekst: e.kod ? e.message : 'Не получилось открыть', kogda: S.svyaz.kogda };
     if (!e.kod) console.error(e);
-    risuy(e.kod === 'ssylka' || !S.spr ? undefined : 'svyaz');
+    // Снимок скачался, а GitHub не ответил: показываем снимок.
+    const pusto = !S.spr, k = pusto && e.kod !== 'ssylka' && sklad.izKesha();
+    if (k) prinyat(k);
+    risuy(e.kod === 'ssylka' || pusto ? undefined : 'svyaz');
   } finally { zanyato = false; }
   slit();
 }
