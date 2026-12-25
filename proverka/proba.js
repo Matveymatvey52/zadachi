@@ -87,6 +87,11 @@ function hranilishche() {
       assert.equal(g.zapisey, 0); await p.fill('dialog input', ` ${KOD('matvey')} `); await p.click('dialog button.glav'); await p.waitForSelector('text=правки сохраняются сразу');
       const f = fs.readFileSync(path.join(g.koren, OB, 'kody/matvey.json'), 'utf8'); assert(!f.includes('github_pat') && JSON.parse(f).kod.length > 100);
     },
+    'одна ссылка сразу впускает и открывает окно кода, даже в новом браузере': async () => {
+      const g = hranilishche(), p = await stranica(g, `${g.matvey}/kod/matvey`); await p.waitForSelector('dialog >> text=Твой код'); await p.fill('dialog input', KOD('matvey')); await p.click('dialog button.glav'); await p.waitForSelector('text=правки сохраняются сразу');
+      await p.goto(`${url}${g.matvey}/kod/lesha`); await p.waitForSelector('dialog >> text=Код для Лёши'); await p.fill('dialog input', KOD('lesha')); await p.click('dialog button.glav'); await p.waitForSelector('text=он обновит ссылку Лёши'); assert(!p.url().includes('k='));
+      const q = await stranica(g, `${g.matvey}/z/${ID}`); await q.waitForSelector('.zadacha h1');
+    },
     'код вставлен один раз: другое устройство по той же ссылке сохраняет сразу': async () => {
       const g = hranilishche(); await sKodom(g); g.snimok(); const q = await stranica(g); await otkryt(q); await punkt(q, STATUS, 'В работе'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'запись со второго устройства');
       assert.equal(await q.locator('.plashka button').count(), 0); assert.equal(g.pisma.length, 0); assert.match(g.kommity.at(-1), /^Матвей: В работе · /); assert.match(g.proverit(), /с ошибками: 0/);

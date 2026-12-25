@@ -25,10 +25,11 @@ export const est = () => Boolean(probnyy || ssylka);
 export const chya = () => ssylka?.split('.')[0] || 'matvey';
 export const zhivoy = () => Boolean(kod);
 export const estSsylka = (kto) => Boolean(otkrytye[kto]);
-// Личная ссылка в адресе: null — нет, иначе та же или новая.
+// Личная ссылка в адресе: null — нет, иначе та же или новая. После неё может идти страница: #k=имя.секрет/kod/matvey
 export function izAdresa() {
-  const m = location.hash.match(/^#k=([a-z-]+\.[A-Za-z0-9_-]{43})$/);
+  const m = location.hash.match(/^#k=([a-z-]+\.[A-Za-z0-9_-]{43})(\/.*)?$/);
   if (!m) return null;
+  if (m[2]) history.replaceState(null, '', `#${m[2]}`);
   if (m[1] === ssylka) return 'ta-zhe';
   ssylka = m[1]; versiya = null; kod = null; otkrytye = {}; golovy.clear(); gde.clear();
   pamyat.set(KLYUCH, ssylka); pamyat.del(KESH); pamyat.del(KOD);

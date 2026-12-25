@@ -10,7 +10,7 @@
 
 ## Сохранение сразу
 
-Чтобы писать в закрытый репозиторий, GitHub требует код (fine-grained token). Его вставляет Матвей, один раз на человека: меню «М» или адрес `#/kod/matvey`, `#/kod/lesha`. Права — Contents: Read and write.
+Чтобы писать в закрытый репозиторий, GitHub требует код (fine-grained token). Его вставляет Матвей, один раз на человека: меню «М» или личная ссылка с хвостом: `#k=matvey.секрет/kod/matvey`, `#k=matvey.секрет/kod/lesha`. Права — Contents: Read and write.
 
 - Матвею: `zadachi-obshchie` и `zadachi-dannye`.
 - Лёше: только `zadachi-obshchie`. Код, который открывает личные задачи, страница не примет.
