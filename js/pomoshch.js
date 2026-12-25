@@ -32,10 +32,11 @@ const RISUNKI = {
   znak: ['M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6'],
   zamok: ['M4 7.5h8v6H4zM5.6 7.5V5.2a2.4 2.4 0 0 1 4.8 0v2.3'],
   zakryt: ['M4 4l8 8M12 4l-8 8'],
+  korzina: ['M3 4.5h10M6.3 4.5V2.8h3.4v1.7M4.4 4.5l.6 8.7h6l.6-8.7'],
   plyus: ['M8 3v10M3 8h10'],
   lupa: ['c 7 7 4.4', 'M10.4 10.4L13.6 13.6'],
   strelka: ['M6 3.5L10.5 8 6 12.5'],
-  nazad: ['M10 3.5L5.5 8 10 12.5'],
+  nazad: ['M13 8H3.5M7.5 4L3.5 8l4 4'],
 };
 export function znachok(imya, klass = '') {
   const svg = document.createElementNS(NS, 'svg');

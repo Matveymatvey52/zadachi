@@ -1,7 +1,7 @@
 // Вход — личная ссылка: …/zadachi/#k=имя.секрет. Часть после решётки браузер на сервер не отправляет.
 // Ссылка открывает зашифрованный снимок задач рядом со страницей. В снимке может лежать код GitHub, тоже зашифрованный:
 // с ним доска читает и сохраняет задачи прямо в хранилище. Нет кода — задачи видны по снимку, правки уходят письмом.
-import { nalozhit } from './raznica.js?v=b4674a73';
+import { nalozhit } from './raznica.js?v=4a335d11';
 
 const KLYUCH = 'zadachi.ssylka', KESH = 'zadachi.snimok', KOD = 'zadachi.kod';
 const API = 'https://api.github.com', VLADELEC = 'Matveymatvey52', VETKA = 'main';
@@ -235,24 +235,31 @@ export async function zapisat(o) {
 }
 
 // Вставили код GitHub. Проверяем, шифруем для ссылки этого человека и кладём в хранилище. Открытым текстом код никуда не уходит.
+// Такой код не нужно создавать заново: его правят на GitHub.
+const chinimo = (t) => Object.assign(new Oshibka('dostup', t), { pochinit: true });
+const chtoOtkryvaet = async (k, krome) => {
+  const est = await Promise.all([OBSHCHIE, LICHNYE].filter((r) => r !== krome).map((r) => zapros(put(r, 'spravochnik.json'), { k }).then(() => r, () => null)));
+  return est.some(Boolean) ? `, только ${est.filter(Boolean).join(', ')}` : '';
+};
 export async function podklyuchit(kto, k) {
   if (!/^github_pat_\w{20,}$/.test(k)) throw new Oshibka('kod', 'Это не код. Он начинается с github_pat_');
   for (const r of hranilishcha(kto)) {
     try { await zapros(put(r, 'spravochnik.json'), { k }); } catch (e) {
       if (e.kod === 'kod') throw new Oshibka('kod', 'GitHub не принял код. Скопируй его целиком');
-      if (e.kod === 'net' || e.kod === 'dostup') throw new Oshibka('dostup', `Код не открывает ${r}. Отметь его на GitHub`);
+      if (e.kod === 'dostup') throw chinimo('Коду не хватает права Contents: Read and write');
+      if (e.kod === 'net') throw chinimo(`У кода не отмечено ${r}${await chtoOtkryvaet(k, r)}`);
       throw e;
     }
   }
   if (kto !== 'matvey') {
     const lishniy = await zapros(put(LICHNYE, 'spravochnik.json'), { k }).catch((e) => { if (e.kod === 'net' || e.kod === 'dostup') return null; throw e; });
-    if (lishniy) throw new Oshibka('dostup', `Этот код открывает твои личные задачи. Оставь только ${OBSHCHIE}`);
+    if (lishniy) throw chinimo(`Этот код открывает твои личные задачи. Оставь только ${OBSHCHIE}`);
   }
   const f = put(OBSHCHIE, `kody/${kto}.json`), shifr = b64url(await zashifrovat(k, izB64(otkrytye[kto]), `zadachi-kod:${kto}`));
   const byl = await zapros(f, { k }).catch((e) => { if (e.kod === 'net') return null; throw e; });
   try {
     await zapros(f, { metod: 'PUT', k, telo: { message: `Код для ссылки: ${IMENA[kto]}`, branch: VETKA, content: b64(izTeksta(JSON.stringify({ kod: shifr }) + '\n')), sha: byl?.d.sha } });
-  } catch (e) { throw e.kod === 'dostup' ? new Oshibka('dostup', 'Код только читает. Поставь Contents: Read and write') : e; }
+  } catch (e) { throw e.kod === 'dostup' ? chinimo('Код только читает. Поставь Contents: Read and write') : e; }
   if (kto === chya()) { kod = k; plohoy = null; pamyat.set(KOD, k); golovy.clear(); etagi.clear(); }
 }
 

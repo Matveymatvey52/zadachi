@@ -44,6 +44,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 
 /* Шапка */
 .shapka { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; height: 60px; padding: 0 24px; background: var(--fon); border-bottom: 1px solid var(--liniya); }
+.levo { display: flex; align-items: center; gap: 6px; } .nazad { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -10px; border-radius: 8px; color: var(--tekst); } .nazad[hidden] { display: none; } .nazad .zn { width: 20px; height: 20px; }
 .imya { display: flex; align-items: center; gap: 9px; justify-self: start; font: 700 15px/1 var(--mono); }
 .imya small { font: 500 12px/1 var(--mono); color: var(--tiho); }
 .chi { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--pole); }
@@ -52,7 +53,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .chi button[aria-pressed=true] { background: var(--verh2); color: var(--tekst); }
 .knopki { display: flex; gap: 4px; justify-self: end; }
 .knopki button { width: 38px; height: 38px; display: grid; place-content: center; border-radius: 8px; color: var(--myagko); }
-.knopki button:hover, .knopki [aria-expanded=true] { background: var(--verh); color: var(--tekst); }
+.nazad:hover, .knopki button:hover, .knopki [aria-expanded=true] { background: var(--verh); color: var(--tekst); }
 .knopki .ya { font: 650 14px/1 var(--mono); }
 .beda p { padding: 9px 24px; background: var(--verh); font-size: 14px; color: var(--myagko); text-align: center; }
 .beda button { color: var(--glina-tekst); font-weight: 600; }
@@ -113,6 +114,7 @@ h2, .zag { font: 500 13px/1.3 var(--mono); color: var(--tiho); }
 /* Задача */
 .kroshka { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1.3 var(--mono); color: var(--tiho); }
 .kroshka:hover { color: var(--tekst); }
+.nad { display: flex; align-items: center; justify-content: space-between; } .korzina { display: grid; place-items: center; width: 40px; height: 40px; margin: -10px -12px -10px 0; border-radius: 8px; color: var(--tiho); } .korzina:hover { background: var(--verh); color: var(--krasno); }
 .kroshka .zn { width: 13px; height: 13px; }
 .zadacha h1 { margin: 8px 0 18px; font-size: 30px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; }
 .zadacha h1 .tekst, .zadacha h1 textarea { font: inherit; letter-spacing: inherit; }
@@ -190,6 +192,7 @@ blockquote { padding-left: 12px; border-left: 2px solid var(--glina); } blockquo
 .menyu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 6px 11px; border-radius: 6px; font-size: 15px; }
 .menyu button:hover, .menyu button:focus-visible { background: var(--verh2); outline: 0; }
 .menyu .zn { color: var(--myagko); }
+.menyu .opasno { margin-top: 5px; border-radius: 0 0 6px 6px; box-shadow: 0 -1px var(--liniya2); } .menyu .opasno, .menyu .opasno .zn { color: var(--krasno); }
 .menyu [aria-checked=true] { color: var(--glina-tekst); } .menyu [aria-checked=true] .zn { color: inherit; }
 dialog { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--liniya2); border-radius: 12px; background: var(--pole); color: var(--tekst); box-shadow: var(--ten); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
@@ -211,7 +214,7 @@ dialog.poisk { width: min(560px, calc(100vw - 24px)); margin-top: 12dvh; }
 
 /* Окно с кодом */
 .shagi-koda { margin: 0; padding-left: 24px; display: grid; gap: 8px; list-style: decimal; } .shagi-koda li::marker { color: var(--myagko); font: 500 13px/1 var(--mono); } .shagi-koda b { font: 500 13px/1.5 var(--mono); white-space: nowrap; } .shagi-koda a { color: var(--sine); text-decoration: underline; text-underline-offset: 3px; }
-.oshibka { margin: 0; color: var(--krasno); } .oshibka:empty { display: none; }
+.oshibka { margin: 0; color: var(--krasno); } .oshibka:empty { display: none; } .oshibka a { color: inherit; text-decoration: underline; }
 
 /* Правки и вход */
 .plashka { position: fixed; right: 24px; bottom: 24px; z-index: 6; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 16px; border: 1px solid var(--liniya2); border-radius: 11px; background: var(--verh); box-shadow: var(--ten); font: 500 13px/1 var(--mono); }

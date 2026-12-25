@@ -1,8 +1,8 @@
 // Страница одной задачи: коротко сверху, остальное по нажатию.
-import { h, znachok, den, segodnya } from './pomoshch.js?v=b4674a73';
-import { S, imya, kogo, otKogo, proekt, statusImya, srochImya, cvet, otkryta, izmenit, smenitStatus, smenitPole, smenitTekst, srokTekst, zapis, ubrat, risuy, razvernut, uvidel } from './sostoyanie.js?v=b4674a73';
-import { menyu, menyuStatusa, podtverdit, lyudi } from './okna.js?v=b4674a73';
-import { srok } from './vidy.js?v=b4674a73';
+import { h, znachok, den, segodnya } from './pomoshch.js?v=4a335d11';
+import { S, imya, kogo, otKogo, proekt, statusImya, srochImya, cvet, otkryta, izmenit, smenitStatus, smenitPole, smenitTekst, srokTekst, zapis, risuy, razvernut, uvidel } from './sostoyanie.js?v=4a335d11';
+import { menyu, menyuStatusa, udalit, lyudi } from './okna.js?v=4a335d11';
+import { srok } from './vidy.js?v=4a335d11';
 
 const vyrosti = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
 export const podrosti = (koren) => koren.querySelectorAll('textarea').forEach(vyrosti);
@@ -107,8 +107,7 @@ function podrobno(z) {
       z.srochnost_osnova === 'vyvod' && h('p', {}, 'Срочность оценила нейросеть.'),
       h('p', {}, `Правка: ${imya(z.obnovil)}, ${new Date(z.obnovleno).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`),
       h('div', { class: 'ryad' },
-        S.ya === 'matvey' && h('button', { class: 'tihaya', onclick: () => smenitPole(z.id, 'vidno', z.vidno === 'matvey' ? 'obshchee' : 'matvey') }, z.vidno === 'matvey' ? 'Показать Лёше' : 'Скрыть от Лёши'),
-        h('button', { class: 'tihaya', onclick: async () => { if (await podtverdit(`Удалить «${z.nazvanie}»?`, 'Удалить')) { ubrat(z.id); location.hash = `#/p/${z.proekt}`; } } }, 'Удалить'))));
+        S.ya === 'matvey' && h('button', { class: 'tihaya', onclick: () => smenitPole(z.id, 'vidno', z.vidno === 'matvey' ? 'obshchee' : 'matvey') }, z.vidno === 'matvey' ? 'Показать Лёше' : 'Скрыть от Лёши'))));
 }
 
 export function zadacha(id) {
@@ -118,7 +117,8 @@ export function zadacha(id) {
   const zhdem = z.zhdem && z.status !== 'gotovo';
   const fakt = (t, ...chto) => h('div', {}, h('dt', {}, t), h('dd', {}, ...chto));
   return h('article', { class: 'zadacha' },
-    h('a', { class: 'kroshka', href: `#/p/${z.proekt}` }, proekt(z.proekt), z.vidno === 'matvey' && h('span', { title: 'Лёше не показывается' }, znachok('zamok'))),
+    h('div', { class: 'nad' }, h('a', { class: 'kroshka', href: `#/p/${z.proekt}` }, proekt(z.proekt), z.vidno === 'matvey' && h('span', { title: 'Лёше не показывается' }, znachok('zamok'))),
+      h('button', { class: 'korzina', 'aria-label': 'Удалить задачу', title: 'Удалить', onclick: () => udalit(z) }, znachok('korzina'))),
     h('h1', {}, tekst(z, 'nazvanie', 'Задача')),
     h('div', { class: 'fishki' },
       h('button', { class: `fishka c-${cvet(z)}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menyuStatusa(e.currentTarget, z) }, znachok(z.status), zhdem ? `Ждёт ${kogo(z.zhdem.kogo)}` : statusImya(z.status)),

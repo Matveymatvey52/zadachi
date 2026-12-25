@@ -86,7 +86,7 @@ function hranilishche() {
     'код: чужой, только чтение, старый и мусор отклоняются понятно, верный подходит': async () => {
       const g = hranilishche(), p = await stranica(g); await p.waitForSelector('.cifry'); await p.click('.ya'); await p.click('.menyu >> text=Сохранять сразу');
       const gh = new URL(await p.getAttribute('dialog ol a', 'href')); assert.equal(gh.pathname, '/settings/personal-access-tokens/new'); assert.deepEqual([gh.searchParams.get('contents'), gh.searchParams.get('expires_in')], ['write', '366']); await p.waitForSelector(`dialog >> text=${OB} и ${LI}`);
-      for (const [k, t] of [['privet', 'Это не код'], [KOD('staryy'), 'GitHub не принял код'], [KOD('chuzhoy'), `Код не открывает ${OB}`], [KOD('lesha'), `Код не открывает ${LI}`], [KOD('chitaet'), 'Код только читает']]) { await p.fill('dialog input', k); await p.click('dialog button.glav'); await p.waitForSelector(`dialog .oshibka:has-text("${t}")`); }
+      for (const [k, t] of [['privet', 'Это не код'], [KOD('staryy'), 'GitHub не принял код'], [KOD('chuzhoy'), `У кода не отмечено ${OB}`], [KOD('lesha'), `У кода не отмечено ${LI}, только ${OB}`], [KOD('chitaet'), 'Код только читает']]) { await p.fill('dialog input', k); await p.click('dialog button.glav'); await p.waitForSelector(`dialog .oshibka:has-text("${t}")`); }
       assert.equal(g.zapisey, 0); await p.fill('dialog input', ` ${KOD('matvey')} `); await p.click('dialog button.glav'); await p.waitForSelector('text=правки сохраняются сразу');
       const f = fs.readFileSync(path.join(g.koren, OB, 'kody/matvey.json'), 'utf8'); assert(!f.includes('github_pat') && JSON.parse(f).kod.length > 100);
     },
@@ -134,7 +134,7 @@ function hranilishche() {
       await punkt(p, STATUS, 'В работе'); await zhdat(() => g.chitat(ID).status === 'v-rabote', 'статус'); assert.equal(g.chitat(ID).etap, 'Этап от DOT'); await p.waitForSelector('.fakty >> text=Этап от DOT');
       await p.click('text=Отменить'); await zhdat(() => g.chitat(ID).status === 'ne-nachata', 'отмена'); const z = g.chitat(ID); assert.deepEqual(z.put.map((x) => x.tekst), [...bylo.put.map((x) => x.tekst), 'Запись DOT']); assert.equal(z.etap, 'Этап от DOT');
       await p.click('.polosa'); await p.locator('.podz li:not(.gotova) input').first().click(); await zhdat(() => g.chitat(ID).podzadachi.filter((x) => x.gotovo).length === bylo.podzadachi.filter((x) => x.gotovo).length + 1, 'шаг');
-      await p.click('.podrobno .eshche'); await p.click('.podrobno >> text=Удалить'); await p.click('dialog button.opasno'); await zhdat(() => !g.gde(ID).length, 'удаление'); await p.click('text=Отменить'); await zhdat(() => g.gde(ID).length === 1, 'возврат'); assert.match(g.proverit(), /с ошибками: 0/);
+      await p.click('.korzina'); await p.click('dialog button.opasno'); await zhdat(() => !g.gde(ID).length, 'удаление'); await p.click('text=Отменить'); await zhdat(() => g.gde(ID).length === 1, 'возврат'); assert.match(g.proverit(), /с ошибками: 0/);
     },
     'скрыть от Лёши и показать: задача переезжает между хранилищами': async () => {
       const g = hranilishche(), p = await sKodom(g); await otkryt(p); assert.deepEqual(g.gde(ID), [OB]); await p.click('.podrobno .eshche');
@@ -210,7 +210,7 @@ function hranilishche() {
       const id = 'seeto-sverit-tseny-u-restoranov'; await p.waitForSelector('.zadacha h1:has-text("Сверить цены")'); await punkt(p, STATUS, 'Ждёт ответа'); await p.selectOption('dialog select', 'lesha'); await p.fill('dialog input', 'список мест'); await p.click('dialog >> text=Сохранить');
       await p.waitForSelector('.nuzhno >> text=Нужно от Лёши'); await punkt(p, SROK, 'Завтра'); assert.equal(await p.innerText(SROK), 'завтра'); await p.fill('.so-srokom input', '2026-12-20', { force: true }); await p.waitForSelector('.srok.pozdno'); await p.click('text=Решено');
       let o = g.vnesti((await pismo(p, g)).searchParams.get('body')); assert(!o.includes('✗'), o); const z = g.chitat(id); assert.deepEqual([z.postavil, z.zachem, z.podzadachi.length, z.srok, z.status, z.zhdem], ['matvey', 'Гости жаловались', 2, '2026-12-20', 'v-rabote', null]);
-      await p.click('.podrobno .eshche'); await p.click('.podrobno >> text=Удалить'); await p.click('dialog button.opasno'); await p.waitForSelector('.odin-proekt'); await p.locator('.plashka >> text=1 правка').waitFor(); g.vnesti((await pismo(p, g)).searchParams.get('body')); assert(!fs.existsSync(g.fayl(id)));
+      await p.click('.korzina'); await p.click('dialog button.opasno'); await p.waitForSelector('.odin-proekt'); await p.locator('.plashka >> text=1 правка').waitFor(); g.vnesti((await pismo(p, g)).searchParams.get('body')); assert(!fs.existsSync(g.fayl(id)));
     },
     'главная: цифры, проекты, отбор, статус из списка, поиск, Esc': async () => {
       const g = hranilishche(), p = await stranica(g); await p.waitForSelector('.cifry'); const otkr = g.vse().filter((z) => z.status !== 'gotovo' && z.status !== 'otlozhena'), zhdut = otkr.filter((z) => z.zhdem?.kogo === 'matvey').length;
@@ -224,6 +224,18 @@ function hranilishche() {
     'новый браузер, GitHub не отвечает: доска видна, потом оживает': async () => {
       const g = hranilishche(); await sKodom(g); g.snimok(); g.bezGithub = true; const p = await stranica(g); await p.waitForSelector('.cifry'); await p.waitForSelector('text=Показываю сохранённое');
       g.bezGithub = false; await pokazatSnova(p); await zhdat(async () => !(await p.locator('text=Показываю сохранённое').count()), 'связь вернулась');
+    },
+    'удалить можно из списка: меню у значка, отмена возвращает': async () => {
+      const g = hranilishche(), p = await sKodom(g); await p.waitForSelector('.cifry'); await p.click('.pr-imya >> nth=0'); await p.waitForSelector('.odin-proekt');
+      const id = (await p.getAttribute('.stroka a >> nth=0', 'href')).slice(4), udalit = async () => { await punkt(p, `.stroka:has(a[href="#/z/${id}"]) .smenit`, 'Удалить'); };
+      await udalit(); await p.click('dialog >> text=Отмена'); assert.equal(g.gde(id).length, 1);
+      await udalit(); await p.click('dialog button.opasno'); await zhdat(() => !g.gde(id).length, 'удаление'); assert.equal(await p.locator(`a[href="#/z/${id}"]`).count(), 0); await p.click('text=Отменить'); await zhdat(() => g.gde(id).length === 1, 'возврат'); assert.match(g.proverit(), /с ошибками: 0/);
+    },
+    'стрелка назад: из задачи в проект, из проекта на главную': async () => {
+      const g = hranilishche(), p = await stranica(g), s = '.shapka .nazad'; await p.waitForSelector('.cifry'); assert(!(await p.isVisible(s)));
+      await p.click('.pr-imya >> nth=0'); await p.waitForSelector('.odin-proekt'); const pr = p.url(); await p.click('.stroka a >> nth=0'); await p.waitForSelector('.zadacha h1');
+      await p.click(s); await p.waitForSelector('.odin-proekt'); assert.equal(p.url(), pr); await p.click(s); await p.waitForSelector('.cifry'); assert(!(await p.isVisible(s)));
+      const q = await stranica(g, `${g.matvey}/z/${ID}`); await q.waitForSelector('.zadacha h1'); await q.click(s); await q.waitForSelector('.cifry');
     },
     'нет сети: видно сохранённое': async () => {
       const g = hranilishche(), p = await stranica(g); await p.waitForSelector('.cifry'); g.sboy = true; await p.reload(); await p.waitForSelector('text=Нет связи. Показываю сохранённое'); assert(await p.locator('.cifry').count());

@@ -1,11 +1,11 @@
 // Каркас: вход, шапка, маршруты.
-import { h, znachok, davno, mnozh } from './pomoshch.js?v=b4674a73';
-import * as sklad from './sklad.js?v=b4674a73';
-import * as pravki from './pravki.js?v=b4674a73';
-import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=b4674a73';
-import { glavnaya, odinProekt } from './vidy.js?v=b4674a73';
-import { zadacha, podrosti } from './zadacha.js?v=b4674a73';
-import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=b4674a73';
+import { h, znachok, davno, mnozh } from './pomoshch.js?v=4a335d11';
+import * as sklad from './sklad.js?v=4a335d11';
+import * as pravki from './pravki.js?v=4a335d11';
+import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat, slit } from './sostoyanie.js?v=4a335d11';
+import { glavnaya, odinProekt } from './vidy.js?v=4a335d11';
+import { zadacha, podrosti } from './zadacha.js?v=4a335d11';
+import { menyu, novayaZadacha, poisk, vstavitKod } from './okna.js?v=4a335d11';
 
 const koren = document.getElementById('koren');
 const LYUDI = { matvey: 'Матвей', lesha: 'Лёша' };
@@ -31,7 +31,10 @@ function svyaz() {
   risuyPlashku();
 }
 const kto = h('div', { class: 'chi', role: 'group', 'aria-label': 'Чьи задачи' });
-const shapka = h('header', { class: 'shapka' }, znak, kto,
+// Стрелка ведёт туда, откуда открыли задачу; из проекта — на главную. То же делает Esc.
+const vernutsya = () => { location.hash = S.ekran.vid === 'zadacha' ? nazad : '#/'; };
+const strelka = h('button', { class: 'nazad', 'aria-label': 'Назад', title: 'Назад  Esc', onclick: vernutsya }, znachok('nazad'));
+const shapka = h('header', { class: 'shapka' }, h('div', { class: 'levo' }, strelka, znak), kto,
   h('div', { class: 'knopki' },
     h('button', { 'aria-label': 'Найти', title: 'Найти  /', onclick: poisk }, znachok('lupa')),
     h('button', { 'aria-label': 'Новая задача', title: 'Новая задача  N', onclick: () => novayaZadacha() }, znachok('plyus')),
@@ -88,7 +91,7 @@ function narisovat(chto) {
     return;
   }
   kto.replaceChildren(...[[null, 'Все'], ...Object.entries(LYUDI)].map(([k, t]) => h('button', { 'aria-pressed': String(S.kto === k), onclick: () => { S.kto = k; zapomnit('kto'); risuy(); } }, t)));
-  shapka.querySelector('.ya').textContent = imya(S.ya)[0];
+  shapka.querySelector('.ya').textContent = imya(S.ya)[0]; strelka.hidden = S.ekran.vid === 'glavnaya';
   // Экран перерисовывается целиком: возвращаем курсор и прокрутку на место.
   const akt = document.activeElement, fokus = akt?.dataset?.fokus, vydelenie = fokus && [akt.selectionStart, akt.selectionEnd], y = scrollY;
   mesto.className = `v-${S.ekran.vid}`;
@@ -126,7 +129,7 @@ addEventListener('hashchange', marshrut);
 addEventListener('keydown', (e) => {
   if (e.defaultPrevented || !S.spr || document.querySelector('dialog[open]')) return;
   const pishet = e.target.closest?.('input, textarea, select');
-  if (e.key === 'Escape') { if (pishet) e.target.blur(); else if (S.ekran.vid !== 'glavnaya') location.hash = S.ekran.vid === 'zadacha' ? nazad : '#/'; return; }
+  if (e.key === 'Escape') { if (pishet) e.target.blur(); else if (S.ekran.vid !== 'glavnaya') vernutsya(); return; }
   if ((e.metaKey || e.ctrlKey) && e.code === 'KeyK') { e.preventDefault(); poisk(); return; }
   if (pishet || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/' || e.code === 'Slash') { e.preventDefault(); poisk(); } else if (e.code === 'KeyN') { e.preventDefault(); novayaZadacha(); }

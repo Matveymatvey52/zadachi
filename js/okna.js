@@ -1,7 +1,7 @@
 // Всплывающие меню и окна.
-import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js?v=b4674a73';
-import * as sklad from './sklad.js?v=b4674a73';
-import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit } from './sostoyanie.js?v=b4674a73';
+import { h, znachok, latinicey, segodnya, korotko } from './pomoshch.js?v=4a335d11';
+import * as sklad from './sklad.js?v=4a335d11';
+import { S, proekt, statusImya, cvet, naiti, smenitStatus, sozdat, zapis, skazat, obnovit, ubrat } from './sostoyanie.js?v=4a335d11';
 
 export const znakZadachi = (z) => h('span', { class: `stat c-${cvet(z)}` }, znachok(z.status));
 
@@ -12,7 +12,7 @@ export function menyu(u, punkty, podpis) {
   zakrytMenyu();
   if (byl) return;
   const m = h('div', { class: 'menyu', role: 'menu', 'aria-label': podpis }, punkty.filter(Boolean).map((p) =>
-    h('button', { role: p.vybrano == null ? 'menuitem' : 'menuitemradio', 'aria-checked': p.vybrano == null ? null : String(p.vybrano), onclick: () => { zakrytMenyu(); p.delo(); } }, p.znak, h('span', {}, p.tekst))));
+    h('button', { role: p.vybrano == null ? 'menuitem' : 'menuitemradio', 'aria-checked': p.vybrano == null ? null : String(p.vybrano), class: p.opasno ? 'opasno' : null, onclick: () => { zakrytMenyu(); p.delo(); } }, p.znak, h('span', {}, p.tekst))));
   const vne = (e) => { if (!m.contains(e.target) && !u.contains(e.target)) zakrytMenyu(); };
   const klavisha = (e) => {
     const kk = [...m.children], i = kk.indexOf(document.activeElement);
@@ -31,7 +31,13 @@ export function menyuStatusa(u, z) {
   menyu(u, Object.keys(S.spr.statusy).map((k) => ({
     znak: znachok(k), tekst: statusImya(k), vybrano: z.status === k,
     delo: async () => { if (k !== 'zhdet') { smenitStatus(z.id, k); return; } const o = await sprositZhdem(z.zhdem); if (o) smenitStatus(z.id, k, o); },
-  })), 'Статус');
+  })).concat({ znak: znachok('korzina'), tekst: 'Удалить', opasno: true, delo: () => udalit(z) }), 'Статус');
+}
+// Насовсем: файл задачи уходит из хранилища. Несколько секунд можно отменить.
+export async function udalit(z) {
+  if (!(await podtverdit(`Удалить «${z.nazvanie}» насовсем?`, 'Удалить'))) return;
+  ubrat(z.id);
+  if (location.hash === `#/z/${z.id}`) location.hash = `#/p/${z.proekt}`;
 }
 
 // ——— Окна ———
@@ -67,12 +73,12 @@ export async function vstavitKod(kto, zagolovok) {
   // Код другого человека записывают своим: нет своего — сначала просим его.
   if (kto !== 'matvey' && !sklad.zhivoy() && !(await vstavitKod('matvey', 'Сначала твой код'))) return;
   if (!sklad.estSsylka(kto)) { skazat('Для этого человека ещё нет ссылки'); return; }
-  const gh = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: `Doska ${kto}`, description: 'matveymatvey52.github.io/zadachi', expires_in: '366', contents: 'write' })}`;
+  const gh = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: `Doska ${kto}`, description: 'matveymatvey52.github.io/zadachi', target_name: 'Matveymatvey52', expires_in: '366', contents: 'write' })}`;
   const ok = await okno('', (z) => {
     const pole = h('input', { type: 'password', required: true, autocomplete: 'off', placeholder: 'github_pat_…', 'aria-label': 'Код' }), beda = h('p', { class: 'oshibka', role: 'alert' }), knopka = h('button', { class: 'knopka glav' }, 'Сохранить');
     return h('form', { class: 'forma', onsubmit: async (e) => {
       e.preventDefault(); knopka.disabled = true; beda.textContent = '';
-      try { await sklad.podklyuchit(kto, pole.value.trim()); z(true); } catch (x) { beda.textContent = x.kod ? x.message : 'Не получилось сохранить'; if (!x.kod) console.error(x); knopka.disabled = false; }
+      try { await sklad.podklyuchit(kto, pole.value.trim()); z(true); } catch (x) { beda.replaceChildren(x.kod ? x.message : 'Не получилось сохранить', ...(x.pochinit ? ['. Новый код не нужен: ', h('a', { href: 'https://github.com/settings/personal-access-tokens', target: '_blank', rel: 'noopener noreferrer' }, 'открой этот на GitHub'), ', поправь и снова нажми «Сохранить»'] : [])); if (!x.kod) console.error(x); knopka.disabled = false; }
     } },
     h('h2', {}, zagolovok || (kto === 'matvey' ? 'Твой код' : 'Код для Лёши')),
     h('ol', { class: 'shagi-koda' },
