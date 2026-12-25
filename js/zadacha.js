@@ -70,11 +70,11 @@ function shagi(z) {
 const VIDY = { dobavili: 'дополнение', reshili: 'решение', sdelali: 'сделано', vopros: 'вопрос', zatyk: 'затык' };
 function dopisat(z) {
   const kl = `${z.id}:novoe`, klv = `${z.id}:novoe-vid`, vid = S.chernoviki.get(klv) || 'dobavili';
-  const otpravit = async () => {
+  const otpravit = () => {
     const t = (S.chernoviki.get(kl) || '').trim();
     if (!t) return;
     S.chernoviki.delete(kl);
-    if (!(await izmenit(z.id, (x) => x.put.push(zapis(vid, t)), VIDY[vid]))) { S.chernoviki.set(kl, t); risuy(); }
+    if (!izmenit(z.id, (x) => x.put.push(zapis(vid, t)), VIDY[vid])) { S.chernoviki.set(kl, t); risuy(); }
   };
   return h('div', { class: `dopisat ${S.chernoviki.get(kl) ? 'pishem' : ''}` },
     h('div', { class: 'vvod' }, h('span', { 'aria-hidden': 'true' }, '>'),

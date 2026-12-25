@@ -1,8 +1,8 @@
 // Каркас: вход, шапка, маршруты.
-import { h, znachok, davno } from './pomoshch.js';
-import { HRANILISCHE, PROVERKA } from './nastroyki.js';
+import { h, znachok, davno, mnozh } from './pomoshch.js';
 import * as sklad from './sklad.js';
-import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, risuy, obnovit, prinyat } from './sostoyanie.js';
+import * as pravki from './pravki.js';
+import { S, imya, proekt, zapomnit, naRisovanie, naSoobshchenie, skazat, risuy, obnovit, prinyat } from './sostoyanie.js';
 import { glavnaya, odinProekt } from './vidy.js';
 import { zadacha, podrosti } from './zadacha.js';
 import { menyu, novayaZadacha, poisk } from './okna.js';
@@ -20,15 +20,13 @@ postavitTemu(sklad.pamyat.get('zadachi.tema') || 'temnaya');
 const smenitTemu = () => { const t = tema() === 'svetlaya' ? 'temnaya' : 'svetlaya'; postavitTemu(t); sklad.pamyat.set('zadachi.tema', t); };
 
 // ——— Шапка ———
-const vyyti = () => { sklad.klyuch.zabyt(); S.spr = null; S.zadachi = new Map(); S.svyaz = { vid: 'zhdu', tekst: '', kogda: 0 }; location.hash = ''; risuy(); };
 const idyot = () => S.svyaz.vid === 'idyot' || S.svyaz.vid === 'zhdu';
 const znak = h('a', { class: 'imya', href: '#/' }), beda = h('div', { class: 'beda', role: 'status' });
 function svyaz() {
   znak.replaceChildren(znachok('znak', idyot() && !sklad.probnyy ? 'krutitsya' : ''), h('span', {}, 'Задачи'), sklad.probnyy ? h('small', {}, 'просмотр') : '');
   znak.title = S.svyaz.vid === 'ok' ? `Обновлено ${davno(S.svyaz.kogda)}` : '';
   const ploho = S.spr && !idyot() && S.svyaz.vid !== 'ok' && !sklad.probnyy;
-  beda.replaceChildren(...[ploho && h('p', {}, `${S.svyaz.tekst}. Показываю сохранённое. `, h('button', { onclick: () => obnovit(true) }, 'Ещё раз')),
-    S.bitye.length && h('p', {}, `Не читаются файлы: ${S.bitye.join(', ')}`)].filter(Boolean));
+  beda.replaceChildren(...(ploho ? [h('p', {}, `${S.svyaz.tekst}. Показываю сохранённое. `, h('button', { onclick: () => obnovit(true) }, 'Ещё раз'))] : []));
 }
 const kto = h('div', { class: 'chi', role: 'group', 'aria-label': 'Чьи задачи' });
 const shapka = h('header', { class: 'shapka' }, znak, kto,
@@ -37,59 +35,44 @@ const shapka = h('header', { class: 'shapka' }, znak, kto,
     h('button', { 'aria-label': 'Новая задача', title: 'Новая задача  N', onclick: () => novayaZadacha() }, znachok('plyus')),
     h('button', { class: 'ya', 'aria-label': 'Настройки', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menyu(e.currentTarget, [
       ...Object.entries(LYUDI).map(([k, t]) => ({ tekst: t, vybrano: S.ya === k, delo: () => { S.ya = k; zapomnit('ya'); risuy(); } })),
-      { tekst: tema() === 'svetlaya' ? 'Тёмная тема' : 'Светлая тема', delo: smenitTemu }, !sklad.probnyy && { tekst: 'Обновить', delo: () => obnovit(true) }, !sklad.probnyy && { tekst: 'Выйти', delo: vyyti }], 'Настройки') })));
+      { tekst: tema() === 'svetlaya' ? 'Тёмная тема' : 'Светлая тема', delo: smenitTemu }, !sklad.probnyy && { tekst: 'Обновить', delo: () => obnovit(true) }, pravki.zhdut() && { tekst: `Отправить снова: ${pravki.zhdut()}`, delo: () => otpravit(true) }], 'Настройки') })));
 
-function vhod() {
-  const oshibka = h('p', { class: 'oshibka', role: 'alert' }, S.svyaz.vid === 'klyuch' ? S.svyaz.tekst : '');
-  let ya = S.ya || 'matvey';
-  const pole = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'Ключ доступа', required: true, 'aria-label': 'Ключ доступа' });
-  const knopka = h('button', { class: 'knopka glav' }, 'Открыть');
-  const ktoYa = h('div', { class: 'chi', role: 'group', 'aria-label': 'Кто ты' }, Object.entries(LYUDI).map(([k, t]) =>
-    h('button', { type: 'button', 'aria-pressed': String(ya === k), onclick: (e) => { ya = k; for (const b of ktoYa.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, t)));
-  const sozdatKlyuch = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: 'Доска задач', description: 'Читает и сохраняет задачи', target_name: HRANILISCHE.vladelec, expires_in: '366', contents: 'write' })}`;
-  return h('main', { class: 'vhod' }, h('form', {
-    onsubmit: async (e) => {
-      e.preventDefault();
-      const k = pole.value.trim();
-      if (!k) return;
-      knopka.disabled = true; oshibka.textContent = '';
-      try {
-        const d = await sklad.zagruzit(k);
-        sklad.klyuch.zapomnit(k);
-        S.ya = ya; zapomnit('ya');
-        prinyat(d);
-        S.svyaz = { vid: 'ok', tekst: '', kogda: Date.now() };
-        risuy();
-      } catch (o) { oshibka.textContent = o.kod ? o.message : 'Не получилось открыть доску'; if (!o.kod) console.error(o); knopka.disabled = false; }
-    },
-  },
-    h('h1', {}, znachok('znak'), 'Задачи'), ktoYa, pole, oshibka, knopka,
-    h('details', {}, h('summary', {}, 'Где взять ключ'), h('ol', {},
-      h('li', {}, 'Открой ', h('a', { href: sozdatKlyuch, target: '_blank', rel: 'noopener noreferrer' }, 'новый ключ на GitHub'), '.'),
-      h('li', {}, '«Only select repositories» → ', h('b', {}, HRANILISCHE.repo), '.'),
-      h('li', {}, '«Generate token», скопируй и вставь сюда.'),
-      h('li', {}, 'Ключ останется только в этом браузере.')))));
+// ——— Правки, которые ещё не в хранилище ———
+const plashka = h('div', { class: 'plashka' });
+async function otpravit(vse) {
+  // Окно открываем сразу по нажатию, иначе браузер его не пустит.
+  const okno = open('', '_blank');
+  const p = await pravki.pismo(vse);
+  if (p.url && okno) { okno.opener = null; okno.location.replace(p.url); skazat('Осталось нажать «Create» на GitHub'); } else { okno?.close(); if (!(await skopirovat(p.tekst))) return; }
+  p.ushli(); risuyPlashku();
+}
+async function skopirovat(t) {
+  try { await navigator.clipboard.writeText(t); skazat('Скопировано. Отправь Claude в диалог'); return true; } catch { skazat('Браузер не дал скопировать'); return false; }
+}
+function risuyPlashku() {
+  const n = pravki.neOtpravleno();
+  plashka.replaceChildren(...(n ? [h('span', {}, `${n} ${mnozh(n, 'правка', 'правки', 'правок')}`), h('button', { class: 'knopka glav', onclick: () => otpravit(false) }, 'Отправить')] : []));
 }
 
 // ——— Рисование ———
 const mesto = h('main', { id: 'mesto', tabindex: '-1' }), soobshcheniya = h('div', { class: 'soobshcheniya', role: 'status' });
 const VID = { glavnaya, proekt: () => odinProekt(S.ekran.id), zadacha: () => zadacha(S.ekran.id) };
 function narisovat(chto) {
-  if (!sklad.klyuch.est() || S.svyaz.vid === 'klyuch') { koren.replaceChildren(vhod(), soobshcheniya); return; }
+  if (!sklad.est() || S.svyaz.vid === 'ssylka') { koren.replaceChildren(h('main', { class: 'vhod' }, h('h1', {}, znachok('znak'), 'Задачи'), h('p', {}, S.svyaz.vid === 'ssylka' ? S.svyaz.tekst : 'Открой доску по своей ссылке'))); return; }
   svyaz();
   if (chto === 'svyaz') return;
   if (!S.spr) {
-    koren.replaceChildren(h('main', { class: 'vhod' }, h('div', { class: 'zhdi' }, h('p', { class: idyot() ? '' : 'oshibka' }, znachok('znak', idyot() ? 'krutitsya' : ''), idyot() ? 'Открываю…' : S.svyaz.tekst),
-      !idyot() && h('div', { class: 'ryad' }, h('button', { class: 'knopka glav', onclick: () => obnovit(true) }, 'Ещё раз'), h('button', { class: 'knopka', onclick: vyyti }, 'Другой ключ')))), soobshcheniya);
+    koren.replaceChildren(h('main', { class: 'vhod' }, h('h1', {}, znachok('znak', idyot() ? 'krutitsya' : ''), 'Задачи'), !idyot() && h('p', {}, S.svyaz.tekst), !idyot() && h('button', { class: 'knopka glav', onclick: () => obnovit(true) }, 'Ещё раз')));
     return;
   }
+  risuyPlashku();
   kto.replaceChildren(...[[null, 'Все'], ...Object.entries(LYUDI)].map(([k, t]) => h('button', { 'aria-pressed': String(S.kto === k), onclick: () => { S.kto = k; zapomnit('kto'); risuy(); } }, t)));
   shapka.querySelector('.ya').textContent = imya(S.ya)[0];
   // Экран перерисовывается целиком: возвращаем курсор и прокрутку на место.
   const akt = document.activeElement, fokus = akt?.dataset?.fokus, vydelenie = fokus && [akt.selectionStart, akt.selectionEnd], y = scrollY;
   mesto.className = `v-${S.ekran.vid}`;
   mesto.replaceChildren(VID[S.ekran.vid]());
-  if (!mesto.isConnected) koren.replaceChildren(shapka, beda, mesto, soobshcheniya);
+  if (!mesto.isConnected) koren.replaceChildren(shapka, beda, mesto, plashka, soobshcheniya);
   podrosti(mesto);
   if (scrollY !== y) scrollTo(0, y);
   if (fokus) { const e = document.querySelector(`[data-fokus="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (vydelenie[0] != null) e.setSelectionRange(...vydelenie); } }
@@ -101,10 +84,11 @@ naSoobshchenie((t, k) => {
   setTimeout(() => el.remove(), k ? 7000 : 5000);
 });
 
-const prokrutka = new Map();
+const pamyatYa = Boolean(S.ya), prokrutka = new Map();
 let adres = null, nazad = '#/';
 function marshrut() {
   if (adres != null) { prokrutka.set(adres, scrollY); if (!adres.startsWith('#/z/')) nazad = adres; }
+  if (sklad.izAdresa()) { if (!pamyatYa) { S.ya = sklad.chya(); zapomnit('ya'); } S.spr = null; const k = sklad.izKesha(); if (k) prinyat(k); obnovit(true); }
   adres = location.hash || '#/';
   const [, vid, id] = adres.split('/');
   S.ekran = id && vid === 'p' ? { vid: 'proekt', id: decodeURIComponent(id) } : id && vid === 'z' ? { vid: 'zadacha', id: decodeURIComponent(id) } : { vid: 'glavnaya', id: null };
@@ -123,15 +107,15 @@ addEventListener('keydown', (e) => {
   if (pishet || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/' || e.code === 'Slash') { e.preventDefault(); poisk(); } else if (e.code === 'KeyN') { e.preventDefault(); novayaZadacha(); }
 });
-const proverit = () => { if (!document.hidden && sklad.klyuch.est() && S.svyaz.vid !== 'klyuch') obnovit(); };
+const proverit = () => { if (!document.hidden && sklad.est() && S.svyaz.vid !== 'ssylka') obnovit(); };
 document.addEventListener('visibilitychange', proverit);
 addEventListener('online', proverit);
-setInterval(proverit, PROVERKA * 1000);
+setInterval(proverit, sklad.PROVERKA * 1000);
 
 // ——— Старт ———
 if (!S.ya) S.ya = 'matvey';
 if (S.kto && !LYUDI[S.kto]) S.kto = null;
-const kesh = sklad.klyuch.est() && sklad.izKesha();
+const kesh = !location.hash.startsWith('#k=') && sklad.est() && sklad.izKesha();
 if (kesh) prinyat(kesh);
 marshrut();
-if (sklad.klyuch.est()) obnovit(true);
+if (sklad.est()) obnovit(true);

@@ -1,1 +1,1 @@
-{"name":"Задачи","short_name":"Задачи","start_url":"./","scope":"./","display":"standalone","background_color":"#1b1a18","theme_color":"#1b1a18","lang":"ru","icons":[{"src":"znak.svg","sizes":"any","type":"image/svg+xml"},{"src":"znak.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Задачи","short_name":"Задачи","scope":"./","display":"standalone","background_color":"#1b1a18","theme_color":"#1b1a18","lang":"ru","icons":[{"src":"znak.svg","sizes":"any","type":"image/svg+xml"},{"src":"znak.png","sizes":"512x512","type":"image/png"}]}

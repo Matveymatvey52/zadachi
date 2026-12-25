@@ -98,7 +98,7 @@ export async function novayaZadacha(nachalo = '') {
         S.ya === 'matvey' && h('label', { class: 'galka' }, p.moya, 'Не показывать Лёше'))),
       h('div', { class: 'ryad' }, h('button', { class: 'knopka glav' }, 'Поставить'), h('button', { class: 'knopka', type: 'button', onclick: () => zakr(null) }, 'Отмена')));
   });
-  if (z) { const p = sozdat(z); location.hash = `#/z/${z.id}`; await p; }
+  if (z && sozdat(z)) location.hash = `#/z/${z.id}`;
 }
 
 export async function poisk() {
